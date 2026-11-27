@@ -1,0 +1,1161 @@
+{
+  "components": {
+    "schemas": {
+      "AccountMethod": {
+        "properties": {
+          "display": {
+            "title": "Display"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "display"
+        ],
+        "title": "AccountMethod",
+        "type": "object"
+      },
+      "Currency": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "depositFee": {
+            "title": "Depositfee",
+            "type": "string"
+          },
+          "fiat": {
+            "title": "Fiat",
+            "type": "boolean"
+          },
+          "icon": {
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "$ref": "#/components/schemas/Options"
+          },
+          "pricePrecision": {
+            "title": "Priceprecision",
+            "type": "integer"
+          },
+          "protocols": {
+            "items": {
+              "$ref": "#/components/schemas/Protocol"
+            },
+            "title": "Protocols",
+            "type": "array"
+          },
+          "quantityPrecision": {
+            "title": "Quantityprecision",
+            "type": "integer"
+          },
+          "supportsDeposits": {
+            "title": "Supportsdeposits",
+            "type": "boolean"
+          },
+          "supportsWithdrawals": {
+            "title": "Supportswithdrawals",
+            "type": "boolean"
+          },
+          "withdrawalFee": {
+            "title": "Withdrawalfee",
+            "type": "string"
+          },
+          "withdrawalParameters": {
+            "items": {},
+            "title": "Withdrawalparameters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "fiat",
+          "icon",
+          "name",
+          "withdrawalParameters",
+          "options",
+          "withdrawalFee",
+          "depositFee",
+          "supportsDeposits",
+          "supportsWithdrawals",
+          "quantityPrecision",
+          "pricePrecision",
+          "protocols"
+        ],
+        "title": "Currency",
+        "type": "object"
+      },
+      "EchoResponse": {
+        "properties": {
+          "auth_token_expiry_time": {
+            "title": "Auth Token Expiry Time",
+            "type": "string"
+          },
+          "request_payload": {
+            "title": "Request Payload"
+          }
+        },
+        "required": [
+          "auth_token_expiry_time",
+          "request_payload"
+        ],
+        "title": "EchoResponse",
+        "type": "object"
+      },
+      "FeeValue": {
+        "properties": {
+          "processing": {
+            "title": "Processing",
+            "type": "string"
+          },
+          "service": {
+            "title": "Service",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "processing"
+        ],
+        "title": "FeeValue",
+        "type": "object"
+      },
+      "Fees": {
+        "properties": {
+          "percentage": {
+            "$ref": "#/components/schemas/FeeValue"
+          },
+          "value": {
+            "$ref": "#/components/schemas/FeeValue"
+          }
+        },
+        "required": [
+          "percentage",
+          "value"
+        ],
+        "title": "Fees",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthMetrics": {
+        "properties": {
+          "approximate_db_size": {
+            "title": "Approximate Db Size",
+            "type": "string"
+          },
+          "total_authenticated_requests": {
+            "title": "Total Authenticated Requests",
+            "type": "integer"
+          },
+          "uptime": {
+            "title": "Uptime",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uptime",
+          "approximate_db_size",
+          "total_authenticated_requests"
+        ],
+        "title": "HealthMetrics",
+        "type": "object"
+      },
+      "InitResponse": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expiry": {
+            "exclusiveMinimum": 0.0,
+            "title": "Expiry",
+            "type": "integer"
+          },
+          "token_type": {
+            "default": "bearer",
+            "title": "Token Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expiry"
+        ],
+        "title": "InitResponse",
+        "type": "object"
+      },
+      "Options": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "confirmations": {
+            "exclusiveMinimum": 0.0,
+            "title": "Confirmations",
+            "type": "integer"
+          },
+          "explorer": {
+            "title": "Explorer",
+            "type": "string"
+          },
+          "transaction": {
+            "title": "Transaction",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "explorer",
+          "transaction",
+          "confirmations"
+        ],
+        "title": "Options",
+        "type": "object"
+      },
+      "PayInMethod": {
+        "properties": {
+          "accountMethods": {
+            "default": [],
+            "items": {},
+            "title": "Accountmethods",
+            "type": "array"
+          },
+          "code": {
+            "default": "wallet",
+            "title": "Code",
+            "type": "string"
+          },
+          "estimatedExchangeRate": {
+            "title": "Estimatedexchangerate"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "requestedCurrency": {
+            "title": "Requestedcurrency"
+          },
+          "settlementCurrency": {
+            "title": "Settlementcurrency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "settlementCurrency",
+          "requestedCurrency",
+          "estimatedExchangeRate"
+        ],
+        "title": "PayInMethod",
+        "type": "object"
+      },
+      "PayOutMethod": {
+        "properties": {
+          "accountMethods": {
+            "items": {
+              "$ref": "#/components/schemas/AccountMethod"
+            },
+            "title": "Accountmethods",
+            "type": "array"
+          },
+          "code": {
+            "default": "wallet",
+            "title": "Code",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "currency",
+          "accountMethods"
+        ],
+        "title": "PayOutMethod",
+        "type": "object"
+      },
+      "Protocol": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "networkCode": {
+            "title": "Networkcode",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "network",
+          "networkCode"
+        ],
+        "title": "Protocol",
+        "type": "object"
+      },
+      "Quote": {
+        "properties": {
+          "acceptanceDate": {
+            "title": "Acceptancedate"
+          },
+          "acceptanceExpiryDate": {
+            "title": "Acceptanceexpirydate",
+            "type": "integer"
+          },
+          "amountDue": {
+            "title": "Amountdue",
+            "type": "string"
+          },
+          "amountIn": {
+            "title": "Amountin",
+            "type": "string"
+          },
+          "amountInGross": {
+            "title": "Amountingross",
+            "type": "string"
+          },
+          "amountInNet": {
+            "title": "Amountinnet",
+            "type": "string"
+          },
+          "amountOut": {
+            "title": "Amountout",
+            "type": "string"
+          },
+          "dateCreated": {
+            "exclusiveMinimum": 0.0,
+            "title": "Datecreated",
+            "type": "integer"
+          },
+          "fee": {
+            "title": "Fee",
+            "type": "string"
+          },
+          "fees": {
+            "$ref": "#/components/schemas/Fees"
+          },
+          "from": {
+            "title": "From",
+            "type": "string"
+          },
+          "grossPrice": {
+            "title": "Grossprice",
+            "type": "string"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "lastUpdated": {
+            "exclusiveMinimum": 0.0,
+            "title": "Lastupdated",
+            "type": "integer"
+          },
+          "netPrice": {
+            "title": "Netprice",
+            "type": "string"
+          },
+          "payInInstruction": {
+            "title": "Payininstruction"
+          },
+          "payInLegs": {
+            "items": {},
+            "title": "Payinlegs",
+            "type": "array"
+          },
+          "payInMethod": {
+            "$ref": "#/components/schemas/PayInMethod"
+          },
+          "payOutInstruction": {
+            "title": "Payoutinstruction"
+          },
+          "payOutMethod": {
+            "$ref": "#/components/schemas/PayOutMethod"
+          },
+          "paymentExpiryDate": {
+            "exclusiveMinimum": 0.0,
+            "title": "Paymentexpirydate",
+            "type": "integer"
+          },
+          "paymentReceiptDate": {
+            "title": "Paymentreceiptdate"
+          },
+          "paymentStatus": {
+            "title": "Paymentstatus",
+            "type": "string"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "processingFee": {
+            "title": "Processingfee",
+            "type": "string"
+          },
+          "quoteStatus": {
+            "title": "Quotestatus",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "usePayInMethod": {
+            "$ref": "#/components/schemas/UsePayInMethod"
+          },
+          "usePayOutMethod": {
+            "$ref": "#/components/schemas/UsePayOutMethod"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from",
+          "to",
+          "amountIn",
+          "amountDue",
+          "amountOut",
+          "price",
+          "quoteStatus",
+          "paymentStatus",
+          "acceptanceExpiryDate",
+          "acceptanceDate",
+          "paymentExpiryDate",
+          "paymentReceiptDate",
+          "payInLegs",
+          "payInMethod",
+          "payOutMethod",
+          "uuid",
+          "payOutInstruction",
+          "payInInstruction",
+          "usePayInMethod",
+          "usePayOutMethod",
+          "fee",
+          "processingFee",
+          "type",
+          "netPrice",
+          "grossPrice",
+          "amountInGross",
+          "amountInNet",
+          "fees",
+          "dateCreated",
+          "lastUpdated"
+        ],
+        "title": "Quote",
+        "type": "object"
+      },
+      "QuoteRequest": {
+        "properties": {
+          "amountIn": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amountin"
+          },
+          "amountOut": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amountout"
+          },
+          "from": {
+            "title": "From",
+            "type": "string"
+          },
+          "fromWallet": {
+            "exclusiveMinimum": 0.0,
+            "title": "Fromwallet",
+            "type": "integer"
+          },
+          "payInMethod": {
+            "title": "Payinmethod",
+            "type": "string"
+          },
+          "payOutMethod": {
+            "title": "Payoutmethod",
+            "type": "string"
+          },
+          "reference": {
+            "title": "Reference",
+            "type": "string"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          },
+          "toWallet": {
+            "exclusiveMinimum": 0.0,
+            "title": "Towallet",
+            "type": "integer"
+          },
+          "useMaximum": {
+            "title": "Usemaximum",
+            "type": "boolean"
+          },
+          "useMinimum": {
+            "title": "Useminimum",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "fromWallet",
+          "useMaximum",
+          "useMinimum",
+          "reference",
+          "toWallet",
+          "payInMethod",
+          "payOutMethod"
+        ],
+        "title": "QuoteRequest",
+        "type": "object"
+      },
+      "UsePayInMethod": {
+        "properties": {
+          "display": {
+            "title": "Display"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "display"
+        ],
+        "title": "UsePayInMethod",
+        "type": "object"
+      },
+      "UsePayOutMethod": {
+        "properties": {
+          "display": {
+            "title": "Display"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "display"
+        ],
+        "title": "UsePayOutMethod",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Wallet": {
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "alternatives": {
+            "items": {},
+            "title": "Alternatives",
+            "type": "array"
+          },
+          "approxAvailable": {
+            "title": "Approxavailable",
+            "type": "string"
+          },
+          "approxBalance": {
+            "title": "Approxbalance",
+            "type": "string"
+          },
+          "approxConvertedAvailable": {
+            "title": "Approxconvertedavailable",
+            "type": "string"
+          },
+          "available": {
+            "title": "Available",
+            "type": "string"
+          },
+          "balance": {
+            "title": "Balance",
+            "type": "string"
+          },
+          "convertedAvailable": {
+            "title": "Convertedavailable",
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "custodianWallet": {
+            "title": "Custodianwallet"
+          },
+          "depositFee": {
+            "title": "Depositfee",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          },
+          "isEmoney": {
+            "default": false,
+            "title": "Isemoney",
+            "type": "boolean"
+          },
+          "lookup": {
+            "title": "Lookup"
+          },
+          "lsid": {
+            "title": "Lsid",
+            "type": "string"
+          },
+          "partner": {
+            "title": "Partner"
+          },
+          "protocol": {
+            "title": "Protocol",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "supportedTransferDestinations": {
+            "default": [],
+            "items": {},
+            "title": "Supportedtransferdestinations",
+            "type": "array"
+          },
+          "supportsDeposits": {
+            "default": false,
+            "title": "Supportsdeposits",
+            "type": "boolean"
+          },
+          "supportsInternalBvnkNetworkTransfers": {
+            "default": false,
+            "title": "Supportsinternalbvnknetworktransfers",
+            "type": "boolean"
+          },
+          "supportsThirdParty": {
+            "default": false,
+            "title": "Supportsthirdparty",
+            "type": "boolean"
+          },
+          "supportsWithdrawals": {
+            "default": false,
+            "title": "Supportswithdrawals",
+            "type": "boolean"
+          },
+          "withdrawalFee": {
+            "title": "Withdrawalfee",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "description",
+          "currency",
+          "custodianWallet",
+          "partner",
+          "protocol",
+          "address",
+          "lookup",
+          "balance",
+          "available",
+          "withdrawalFee",
+          "depositFee",
+          "convertedAvailable",
+          "alternatives",
+          "approxAvailable",
+          "approxBalance",
+          "approxConvertedAvailable",
+          "lsid",
+          "status"
+        ],
+        "title": "Wallet",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "title": "FastAPI",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/quote": {
+      "get": {
+        "operationId": "get_all_quotes_api_v1_quote_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Quote"
+                  },
+                  "title": "Response Get All Quotes Api V1 Quote Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get All Quotes"
+      },
+      "post": {
+        "operationId": "create_a_quote_api_v1_quote_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create A Quote"
+      }
+    },
+    "/api/v1/quote/accept/{quote_uuid}": {
+      "put": {
+        "operationId": "accept_a_quote_api_v1_quote_accept__quote_uuid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quote Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Accept A Quote"
+      }
+    },
+    "/api/v1/quote/{quote_uuid}": {
+      "get": {
+        "operationId": "get_single_quote_api_v1_quote__quote_uuid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quote_uuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quote Uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Single Quote"
+      }
+    },
+    "/api/wallet": {
+      "get": {
+        "operationId": "get_all_wallets_api_wallet_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_count",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "title": "Max Count",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Wallet"
+                  },
+                  "title": "Response Get All Wallets Api Wallet Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get All Wallets"
+      }
+    },
+    "/api/wallet/{wallet_id}": {
+      "get": {
+        "operationId": "get_single_wallet_api_wallet__wallet_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wallet_id",
+            "required": true,
+            "schema": {
+              "title": "Wallet Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wallet"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Single Wallet"
+      }
+    },
+    "/echo": {
+      "post": {
+        "description": "If valid authentication is supplied in the form of a bearer token this endpoint will\nreturn an object containing the expiration time of the token, as well as any data\nsent as the request body.",
+        "operationId": "echo_echo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EchoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm successful authentication and echo back request body"
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "get_system_health_metrics_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthMetrics"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get System Health Metrics"
+      }
+    },
+    "/init": {
+      "get": {
+        "operationId": "initialise_new_account_init_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Initialise New Account"
+      }
+    }
+  }
+}

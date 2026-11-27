@@ -1,0 +1,3 @@
+# The submission is a public repository
+
+A public repository needs no reviewer access setup and gets free GitHub Actions and GitHub Pages, so reviewers can open the latest Allure report from one link without installing anything. Pages on a private repository needs a paid plan, which the brief's "no account-based services" rule argues against. The brief's PDF is not committed, and BVNK's name stays out of the repository's name and description. The code itself still names BVNK, in the `bvnk_api` package and the simulator's host: the host alone makes the repository findable, so a neutral package name would only hide what the code wraps.
