@@ -1,0 +1,78 @@
+[project]
+name = "bvnk-api"
+version = "0.1.0"
+description = "End-to-end pytest suite for a simulated slice of BVNK's currency-trading API."
+requires-python = ">=3.12"
+dependencies = [
+    "allure-pytest>=2.16.2",
+    "httpx>=0.29.0",
+    "pydantic>=2.14.4",
+    "pytest>=9.2.0",
+    "pytest-html>=4.2.0",
+    "pytest-xdist>=3.8.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.6",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+extend-exclude = [
+    "docs/discovery", # a record of exploratory probes, kept as written and outside lint
+    ".claude",        # harness hooks that run on the system Python, outside the project environment
+]
+# Editors name files directly; the exclusions must hold for them too.
+force-exclude = true
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors: PEP 8 layout
+    "W",      # pycodestyle warnings: stray whitespace
+    "F",      # pyflakes: unused imports (F401) and variables (F841), undefined names
+    "I",      # isort: one import order, so diffs show only real changes
+    "B",      # flake8-bugbear: likely bugs such as mutable defaults and swallowed exceptions
+    "UP",     # pyupgrade: Python 3.12 syntax, matching requires-python
+    "PT",     # flake8-pytest-style: one style for fixtures, raises and parametrize
+    "TID251", # banned APIs, listed below
+]
+
+# ruff prints "`<name>` is banned: <msg>"; each message gives the rule's reason and source.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"time.sleep".msg = "wait on a condition with a timeout instead (CODING_STANDARDS.md, Tests)"
+"pytest.xfail".msg = "known-defect tests fail the run (docs/adr/0001-known-defects-fail-the-run.md)"
+"pytest.mark.xfail".msg = "known-defect tests fail the run (docs/adr/0001-known-defects-fail-the-run.md)"
+"pytest.mark.flaky".msg = "retries turn race-condition defects into green runs (docs/spec/trading-api-test-suite/spec.md, Stack)"
+"flaky".msg = "retries turn race-condition defects into green runs (docs/spec/trading-api-test-suite/spec.md, Stack)"
+
+[tool.mypy]
+strict = true
+files = ["src", "tests", "scripts"]
+plugins = ["pydantic.mypy"]
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = [
+    "--strict-markers",
+    "--strict-config",
+    # Four workers: equal simulator load locally and in CI, and ticket 11's stability count.
+    "-n", "4",
+    # Every run writes both reports, so local and CI runs behave the same.
+    "--html=reports/report.html",
+    "--self-contained-html",
+    "--alluredir=reports/allure-results",
+    "--clean-alluredir",
+    # A crashed worker stops the run: a restarted one would clean the Allure results again.
+    "--max-worker-restart=0",
+    # httpx logs every request at INFO, repeating the record the API layer writes for each call.
+    "--log-disable=httpx",
+]
+# The API layer logs each request at INFO, so the reports carry it.
+log_level = "INFO"

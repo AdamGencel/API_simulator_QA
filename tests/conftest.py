@@ -1,0 +1,27 @@
+from collections.abc import Iterator
+
+import pytest
+
+from bvnk_api.api import TradingApi
+from bvnk_api.config import Settings, load_settings
+from bvnk_api.models import Wallet
+
+
+@pytest.fixture(scope="session")
+def settings() -> Settings:
+    return load_settings()
+
+
+@pytest.fixture
+def api(settings: Settings) -> Iterator[TradingApi]:
+    """A trading API client authenticated as a fresh account."""
+    with TradingApi(settings) as unauthenticated_api:
+        token = unauthenticated_api.create_account()
+    with TradingApi(settings, token) as authenticated_api:
+        yield authenticated_api
+
+
+@pytest.fixture
+def opening_wallets(api: TradingApi) -> dict[str, Wallet]:
+    """The fresh account's wallets before the test acts, keyed by currency code."""
+    return {wallet.currency: wallet for wallet in api.list_wallets()}

@@ -1,0 +1,34 @@
+# Hooks run uv.lock's tools, check-only over the whole tree, so commits match CI.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format --check
+        entry: uv run --locked ruff format --check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ruff-check
+        name: ruff check
+        entry: uv run --locked ruff check
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: mypy
+        name: mypy
+        entry: uv run --locked mypy
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: banned-patterns
+        name: banned patterns ruff cannot match
+        entry: uv run --locked python scripts/checks/banned_patterns.py
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: flat-tests
+        name: tests/ holds no subfolders
+        entry: uv run --locked python scripts/checks/flat_tests.py
+        language: system
+        pass_filenames: false
+        always_run: true

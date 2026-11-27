@@ -1,0 +1,146 @@
+import json
+import logging
+from decimal import Decimal
+from types import TracebackType
+from typing import Any, Self
+
+import allure
+import httpx
+
+from bvnk_api.config import Settings
+from bvnk_api.models import Quote, Wallet
+
+_WALLETS_PATH = "/api/wallet"
+_QUOTES_PATH = "/api/v1/quote"
+_AUTH_HEADER = "Authorization"
+_ACCESS_TOKEN_FIELD = "access_token"
+_MASK = "***"
+_SECRET_HEADERS = frozenset({_AUTH_HEADER.lower()})
+_SECRET_BODY_FIELDS = frozenset({_ACCESS_TOKEN_FIELD})
+# The simulator requires these quote fields; the suite only ever trades between its own wallets.
+_QUOTE_REQUEST_DEFAULTS = {
+    "useMaximum": False,
+    "useMinimum": False,
+    "reference": "trading-api-test-suite",
+    "payInMethod": "wallet",
+    "payOutMethod": "wallet",
+}
+
+logger = logging.getLogger(__name__)
+
+
+class ApiError(Exception):
+    """A non-2xx response; `body` is the raw response text, the message shows it masked."""
+
+    def __init__(self, method: str, path: str, status: int, body: str) -> None:
+        # One line, because pytest's summary and Allure's status message show only the first.
+        super().__init__(f"{method} {path} returned {status}: {_masked_body(body, indent=None)}")
+        self.status = status
+        self.body = body
+
+
+class TradingApi:
+    """The simulator's trading API, one method per endpoint, as one account."""
+
+    def __init__(self, settings: Settings, token: str | None = None) -> None:
+        headers = {_AUTH_HEADER: f"Bearer {token}"} if token is not None else {}
+        self._client = httpx.Client(
+            base_url=settings.base_url,
+            timeout=settings.request_timeout_seconds,
+            headers=headers,
+        )
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        self._client.close()
+
+    def create_account(self) -> str:
+        """Create a fresh account and return its access token."""
+        token: str = self._request("GET", "/init")[_ACCESS_TOKEN_FIELD]
+        return token
+
+    def list_wallets(self) -> list[Wallet]:
+        return [Wallet.model_validate(wallet) for wallet in self._request("GET", _WALLETS_PATH)]
+
+    def get_wallet(self, wallet_id: int) -> Wallet:
+        return Wallet.model_validate(self._request("GET", f"{_WALLETS_PATH}/{wallet_id}"))
+
+    def create_quote(
+        self,
+        *,
+        source_currency: str,
+        target_currency: str,
+        source_wallet_id: int,
+        target_wallet_id: int,
+        source_amount: Decimal,
+    ) -> Quote:
+        body = {
+            "from": source_currency,
+            "to": target_currency,
+            "fromWallet": source_wallet_id,
+            "toWallet": target_wallet_id,
+            # Fixed-point text: str() gives "1E-9" for small amounts and a float loses precision.
+            "amountIn": format(source_amount, "f"),
+            **_QUOTE_REQUEST_DEFAULTS,
+        }
+        return Quote.model_validate(self._request("POST", _QUOTES_PATH, body))
+
+    def get_quote(self, quote_uuid: str) -> Quote:
+        return Quote.model_validate(self._request("GET", f"{_QUOTES_PATH}/{quote_uuid}"))
+
+    def accept_quote(self, quote_uuid: str) -> Quote:
+        return Quote.model_validate(self._request("PUT", f"{_QUOTES_PATH}/accept/{quote_uuid}"))
+
+    def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+        """Send one call and return its parsed JSON; a non-2xx status raises ApiError."""
+        with allure.step(f"{method} {path}"):
+            response = self._client.request(method, path, json=body)
+            _record_call(method, path, response)
+            if not response.is_success:
+                raise ApiError(method, path, response.status_code, response.text)
+            return response.json()
+
+
+def _record_call(method: str, path: str, response: httpx.Response) -> None:
+    """Log the call and attach its request and response to the Allure report, tokens masked."""
+    recorded_request = _masked_request(response.request)
+    recorded_body = _masked_body(response.text)
+    recorded_response = f"{response.status_code} {response.reason_phrase}\n{recorded_body}"
+    logger.info(
+        "%s %s -> %s\n--- request\n%s\n--- response\n%s",
+        method,
+        path,
+        response.status_code,
+        recorded_request,
+        recorded_response,
+    )
+    allure.attach(recorded_request, "request", allure.attachment_type.TEXT)
+    allure.attach(recorded_response, "response", allure.attachment_type.TEXT)
+
+
+def _masked_request(request: httpx.Request) -> str:
+    headers = "\n".join(
+        f"{name}: {_MASK if name.lower() in _SECRET_HEADERS else value}"
+        for name, value in request.headers.items()
+    )
+    body = _masked_body(request.content.decode())
+    return f"{request.method} {request.url}\n{headers}\n\n{body}"
+
+
+def _masked_body(text: str, *, indent: int | None = 2) -> str:
+    try:
+        payload = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(payload, dict):
+        payload = {
+            name: _MASK if name in _SECRET_BODY_FIELDS else value for name, value in payload.items()
+        }
+    return json.dumps(payload, indent=indent)

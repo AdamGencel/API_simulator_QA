@@ -12,3 +12,9 @@
 - [ ] Each defect test asserts the quote request is rejected with 400 or 422 and no quote is created, carries its `known_bug` marker, and fails against today's simulator.
 - [ ] The known-defect register lists BUG-05 and BUG-06.
 - [ ] The best-practices-guardian review passes, and the work lands as one commit.
+
+## Comments
+
+### From ticket 01 (technical PM, 2026-11-27)
+
+Seen while proving the API layer sends invalid values through: a source amount of zero returns 400 with the detail `One of 'amountIn' or 'amountOut' must be specified but not both.` The simulator treats zero as absent. `create_quote` takes only a source amount so far; the target amount and the malformed-ID cases need its signature widened here.
