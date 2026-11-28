@@ -20,6 +20,10 @@ _Avoid_: Rate, exchange rate
 A priced offer to exchange a stated amount of one currency for another, valid for 20 seconds unless accepted.
 _Avoid_: Offer, rate request
 
+**State**:
+A quote's place in its lifecycle: its quote status and payment status read together, such as `ACCEPTED/PROCESSING`.
+_Avoid_: Status, for the pair
+
 **Trade**:
 A quote the account has accepted, from acceptance until settlement.
 _Avoid_: Conversion, exchange, swap, transaction

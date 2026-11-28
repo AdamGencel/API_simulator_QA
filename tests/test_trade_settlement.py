@@ -16,13 +16,13 @@ from bvnk_api.settlement import wait_for_settlement
 def test_settled_trade_moves_only_its_two_wallets_by_the_quoted_amounts(
     api: TradingApi,
     settings: Settings,
-    opening_wallets: dict[str, Wallet],
+    wallets_before: dict[str, Wallet],
     source_currency: str,
     target_currency: str,
     source_amount: Decimal,
 ) -> None:
-    source_before = opening_wallets[source_currency]
-    target_before = opening_wallets[target_currency]
+    source_before = wallets_before[source_currency]
+    target_before = wallets_before[target_currency]
     quote = api.create_quote(
         source_currency=source_currency,
         target_currency=target_currency,
@@ -41,5 +41,5 @@ def test_settled_trade_moves_only_its_two_wallets_by_the_quoted_amounts(
     assert_balance_changed(source_before, source_after, by=-source_amount)
     assert_balance_changed(target_before, target_after, by=quote.output_amount)
     assert_other_wallets_unchanged(
-        opening_wallets.values(), wallets_after, traded=(source_before, target_before)
+        wallets_before.values(), wallets_after, traded=(source_before, target_before)
     )

@@ -1,38 +1,56 @@
-"""PreToolUse hook on Bash: gate pushes, deletions and commits that skip checks.
+"""PreToolUse hook on Bash: gate pushes, deletions, staging and commits; deny the unsafe."""
 
-Deny: force-push, deleting a remote branch or a GitHub repo, DELETE calls to the
-GitHub API, commits that skip the pre-commit checks, and commits or adds that
-include a .env file.
-Ask: any other push, and any file deletion (rm, git rm, git clean, find -delete).
-"""
+from __future__ import annotations
 
-import json
 import os
 import re
 import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from env_paths import is_env_file  # noqa: E402
-from shell_words import simple_commands  # noqa: E402
+from hook_protocol import Decision, bash_command, print_decision, read_tool_call  # noqa: E402
+from secrets_files import is_secrets_file  # noqa: E402
+from shell_words import program_name, simple_commands  # noqa: E402
 
-SHORT_FLAG_CLUSTER = re.compile(r"^-[A-Za-z]+$")
-GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
-COMMIT_OPTIONS_WITH_VALUE = {"-m", "--message", "-F", "--file", "-C", "--reuse-message", "-c",
-                             "--reedit-message", "-t", "--template", "--author", "--date",
-                             "--fixup", "--squash", "--trailer", "--cleanup"}
-COMMIT_SHORT_FLAGS_WITH_VALUE = set("mFCct")
+_SHORT_FLAG_CLUSTER = re.compile(r"^-[A-Za-z]+$")
+_GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
+_COMMIT_OPTIONS_WITH_VALUE = {
+    "-m",
+    "--message",
+    "-F",
+    "--file",
+    "-C",
+    "--reuse-message",
+    "-c",
+    "--reedit-message",
+    "-t",
+    "--template",
+    "--author",
+    "--date",
+    "--fixup",
+    "--squash",
+    "--trailer",
+    "--cleanup",
+}
+_COMMIT_SHORT_FLAGS_WITH_VALUE = set("mFCct")
+_FORCE_OR_DELETE_PUSH_OPTIONS = {
+    "--force",
+    "--force-with-lease",
+    "--force-if-includes",
+    "--delete",
+    "--mirror",
+}
 
 
 def git_subcommand(words: list[str]) -> tuple[str, list[str]]:
     rest = words[1:]
     while rest and rest[0].startswith("-"):
-        rest = rest[2:] if rest[0] in GIT_OPTIONS_WITH_VALUE else rest[1:]
+        rest = rest[2:] if rest[0] in _GIT_OPTIONS_WITH_VALUE else rest[1:]
     return (rest[0], rest[1:]) if rest else ("", [])
 
 
 def short_flags(args: list[str]) -> str:
-    return "".join(a[1:] for a in args if SHORT_FLAG_CLUSTER.match(a))
+    return "".join(arg[1:] for arg in args if _SHORT_FLAG_CLUSTER.match(arg))
 
 
 def commit_options(args: list[str]) -> list[str]:
@@ -42,25 +60,22 @@ def commit_options(args: list[str]) -> list[str]:
         if skip_next:
             skip_next = False
             continue
-        if arg in COMMIT_OPTIONS_WITH_VALUE:
+        if arg in _COMMIT_OPTIONS_WITH_VALUE:
             skip_next = True
-        elif SHORT_FLAG_CLUSTER.match(arg):
-            skip_next = arg[-1] in COMMIT_SHORT_FLAGS_WITH_VALUE
+        elif _SHORT_FLAG_CLUSTER.match(arg):
+            skip_next = arg[-1] in _COMMIT_SHORT_FLAGS_WITH_VALUE
         options.append(arg)
     return options
 
 
-def staged_or_tracked_env_files() -> list[str]:
-    root = os.environ.get("CLAUDE_PROJECT_DIR", ".")
-    found: list[str] = []
-    for cmd in (["diff", "--cached", "--name-only"], ["ls-files"]):
-        result = subprocess.run(["git", "-C", root, *cmd], capture_output=True, text=True)
-        found += [f for f in result.stdout.splitlines() if is_env_file(f)]
-    return found
+def secrets_files_in_index(repo_root: str) -> list[str]:
+    """Staged and tracked files alike; a file whose removal is staged has left the index."""
+    result = subprocess.run(["git", "-C", repo_root, "ls-files"], capture_output=True, text=True)
+    return [path for path in result.stdout.splitlines() if is_secrets_file(path)]
 
 
-def judge(words: list[str]) -> tuple[str, str] | None:
-    program = os.path.basename(words[0])
+def judge(words: list[str], repo_root: str) -> tuple[Decision, str] | None:
+    program = program_name(words)
 
     if program in {"rm", "rmdir", "unlink", "shred"}:
         return "ask", "Deletes files."
@@ -76,33 +91,42 @@ def judge(words: list[str]) -> tuple[str, str] | None:
 
     if program != "git":
         return None
-    sub, args = git_subcommand(words)
+    subcommand, args = git_subcommand(words)
 
-    if sub == "push":
-        if any(a in {"--force", "--force-with-lease", "--force-if-includes", "--delete", "--mirror"} for a in args) \
-                or re.search(r"[fd]", short_flags(args)) or any(a.startswith(("+", ":")) for a in args):
+    if subcommand == "push":
+        if (
+            any(arg in _FORCE_OR_DELETE_PUSH_OPTIONS for arg in args)
+            or re.search(r"[fd]", short_flags(args))
+            or any(arg.startswith(("+", ":")) for arg in args)
+        ):
             return "deny", "Force-pushes or deletes a remote branch."
         return "ask", "Pushes to the remote."
-    if sub in {"rm", "clean"}:
+    if subcommand in {"rm", "clean"}:
         return "ask", "Deletes files from the repository."
-    if sub == "add" and any(is_env_file(a) for a in args):
-        return "deny", "Stages a .env file."
-    if sub == "commit":
+    if subcommand == "add" and any(is_secrets_file(arg) for arg in args):
+        return "deny", "Stages a secrets file."
+    if subcommand == "commit":
         options = commit_options(args)
         if "--no-verify" in options or "n" in short_flags(options):
             return "deny", "Skips the pre-commit checks (--no-verify)."
-        env_files = staged_or_tracked_env_files()
-        if env_files:
-            return "deny", f"Would commit a .env file: {', '.join(env_files)}."
+        secrets_files = secrets_files_in_index(repo_root)
+        if secrets_files:
+            return "deny", f"Would commit a secrets file: {', '.join(secrets_files)}."
     return None
 
 
-command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
-verdicts = [v for words in simple_commands(command) if (v := judge(words))]
-if verdicts:
-    decision, reason = next((v for v in verdicts if v[0] == "deny"), verdicts[0])
-    print(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse",
-        "permissionDecision": decision,
-        "permissionDecisionReason": f"{reason} (project hook: guard-git)",
-    }}))
+def main() -> None:
+    repo_root = os.environ.get("CLAUDE_PROJECT_DIR", ".")
+    command = bash_command(read_tool_call())
+    verdicts = [
+        verdict for words in simple_commands(command) if (verdict := judge(words, repo_root))
+    ]
+    if verdicts:
+        decision, reason = next(
+            (verdict for verdict in verdicts if verdict[0] == "deny"), verdicts[0]
+        )
+        print_decision(decision, reason, "guard-git")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,24 +1,27 @@
-"""PreToolUse hook: reject Bash commands that change directory.
+"""PreToolUse hook on Bash: block `cd`, `pushd` and `popd`, which move later agents' folder."""
 
-A `cd` in one Bash call moves the session's working directory, and every agent
-started afterwards begins in the wrong folder.
-"""
-
-import json
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shell_words import simple_commands  # noqa: E402
+from hook_protocol import bash_command, read_tool_call  # noqa: E402
+from shell_words import program_name, simple_commands  # noqa: E402
 
-DIRECTORY_CHANGERS = {"cd", "pushd", "popd"}
+_DIRECTORY_CHANGERS = {"cd", "pushd", "popd"}
 
-command = json.load(sys.stdin).get("tool_input", {}).get("command", "")
-if any(os.path.basename(words[0]) in DIRECTORY_CHANGERS for words in simple_commands(command)):
-    print(
-        "Blocked: `cd` moves the session's working directory for every later agent. "
-        "Use absolute paths instead, or a tool's own directory flag "
-        "(`git -C <dir>`, `uv --directory <dir>`, `pytest --rootdir <dir>`).",
-        file=sys.stderr,
-    )
-    sys.exit(2)
+
+def main() -> int:
+    command = bash_command(read_tool_call())
+    if any(program_name(words) in _DIRECTORY_CHANGERS for words in simple_commands(command)):
+        print(
+            "Blocked: `cd`, `pushd` and `popd` move the session's working directory for every "
+            "later agent. Use absolute paths instead, or a tool's own directory flag "
+            "(`git -C <dir>`, `uv --directory <dir>`, `pytest --rootdir <dir>`).",
+            file=sys.stderr,
+        )
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

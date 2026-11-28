@@ -27,10 +27,13 @@ build-backend = "uv_build"
 line-length = 100
 extend-exclude = [
     "docs/discovery", # a record of exploratory probes, kept as written and outside lint
-    ".claude",        # harness hooks that run on the system Python, outside the project environment
 ]
 # Editors name files directly; the exclusions must hold for them too.
 force-exclude = true
+
+# The harness runs the hooks on the first python3 on PATH; a stock Mac's is 3.9.
+[tool.ruff.per-file-target-version]
+".claude/hooks/*.py" = "py39"
 
 [tool.ruff.lint]
 select = [
@@ -39,9 +42,10 @@ select = [
     "F",      # pyflakes: unused imports (F401) and variables (F841), undefined names
     "I",      # isort: one import order, so diffs show only real changes
     "B",      # flake8-bugbear: likely bugs such as mutable defaults and swallowed exceptions
-    "UP",     # pyupgrade: Python 3.12 syntax, matching requires-python
+    "UP",     # pyupgrade: each file's target syntax, 3.12 from requires-python, 3.9 for hooks
     "PT",     # flake8-pytest-style: one style for fixtures, raises and parametrize
     "TID251", # banned APIs, listed below
+    "FA102",  # future annotations: a hook's `X | None` crashes on 3.9 without the import
 ]
 
 # ruff prints "`<name>` is banned: <msg>"; each message gives the rule's reason and source.
@@ -54,7 +58,7 @@ select = [
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "scripts"]
+files = ["src", "tests", "scripts", ".claude/hooks"]
 plugins = ["pydantic.mypy"]
 
 [tool.pytest]

@@ -22,6 +22,6 @@ def api(settings: Settings) -> Iterator[TradingApi]:
 
 
 @pytest.fixture
-def opening_wallets(api: TradingApi) -> dict[str, Wallet]:
+def wallets_before(api: TradingApi) -> dict[str, Wallet]:
     """The fresh account's wallets before the test acts, keyed by currency code."""
     return {wallet.currency: wallet for wallet in api.list_wallets()}

@@ -12,7 +12,7 @@ class SettlementError(AssertionError):
 
 
 def wait_for_settlement(api: TradingApi, quote_uuid: str, settings: Settings) -> Quote:
-    """Poll an accepted quote until it settles; fail on any other final state or the timeout."""
+    """Poll until the quote settles and return it; fail on any other final state or the timeout."""
     with allure.step(f"Wait for quote {quote_uuid} to settle"):
         quote = _poll_until_final(api, quote_uuid, settings)
         if not quote.is_settled:

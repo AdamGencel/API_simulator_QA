@@ -22,7 +22,7 @@
           {
             "type": "command",
             "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-env.py\"",
-            "statusMessage": "Checking for .env access"
+            "statusMessage": "Checking for secrets file access"
           }
         ]
       }

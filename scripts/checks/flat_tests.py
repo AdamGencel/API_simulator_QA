@@ -4,13 +4,15 @@ import sys
 
 from repo_paths import REPO_ROOT
 
-TESTS_DIR = REPO_ROOT / "tests"
-ALLOWED_DIRS = {"__pycache__"}
+_TESTS_FOLDER = REPO_ROOT / "tests"
+_ALLOWED_FOLDERS = {"__pycache__"}
 
 
 def main() -> int:
     subfolders = sorted(
-        path for path in TESTS_DIR.iterdir() if path.is_dir() and path.name not in ALLOWED_DIRS
+        path
+        for path in _TESTS_FOLDER.iterdir()
+        if path.is_dir() and path.name not in _ALLOWED_FOLDERS
     )
     for folder in subfolders:
         print(f"{folder.relative_to(REPO_ROOT)}: tests/ must stay flat, with no subfolders")

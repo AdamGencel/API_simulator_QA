@@ -5,7 +5,7 @@ import sys
 
 from repo_paths import REPO_ROOT
 
-BANNED_PATTERNS: list[tuple[tuple[str, ...], re.Pattern[str], str]] = [
+_BANNED_PATTERNS: list[tuple[tuple[str, ...], re.Pattern[str], str]] = [
     (
         ("uv.lock",),
         re.compile(r'^name = "(pytest-rerunfailures|pytest-retry|flaky)"$'),
@@ -22,7 +22,7 @@ BANNED_PATTERNS: list[tuple[tuple[str, ...], re.Pattern[str], str]] = [
 
 def violations() -> list[str]:
     found: list[str] = []
-    for globs, pattern, message in BANNED_PATTERNS:
+    for globs, pattern, message in _BANNED_PATTERNS:
         paths = sorted(path for glob in globs for path in REPO_ROOT.glob(glob))
         for path in paths:
             lines = path.read_text(encoding="utf-8").splitlines()

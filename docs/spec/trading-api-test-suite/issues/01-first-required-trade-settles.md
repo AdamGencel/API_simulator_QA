@@ -13,7 +13,7 @@
 - [x] Base URL, request timeout, settlement timeout and poll interval each come from configuration and can be overridden by an environment variable. The base URL defaults to the simulator host from the recruiter's email.
 - [x] The API layer has one method per endpoint the ticket needs (create account, list wallets, get wallet, create quote, get quote, accept quote). Any non-2xx response raises one error type carrying the status and body. It sends invalid values through without validating them, can be constructed without a token, masks tokens in logs, and attaches each request and response to the Allure report.
 - [x] Wallet and Quote models hold only the fields tests read, with `Decimal` amounts and statuses as the closed sets the spec lists (quote, payment and wallet status); extra fields are ignored. A status outside its set fails with an error naming the field and the value.
-- [x] The settlement wait polls every 0.5 seconds and stops on any final state. Success returns the quote; any other final state, or the timeout, fails with the last status seen. Each status change appears as an Allure step.
+- [x] The settlement wait polls every 0.5 seconds and stops on any final state. Success returns the quote; any other final state, or the timeout, fails with the last state seen. Each state change appears as an Allure step.
 - [x] Each test gets a fresh account through a fixture, and tests run in parallel with `pytest-xdist`.
 - [x] The 1 ETH → TRX test creates a quote, accepts it, waits for settlement, and asserts the source wallet fell by exactly the source amount and the target rose by exactly the output amount.
 - [x] Every run writes a self-contained `pytest-html` report.
@@ -211,3 +211,7 @@ I made three edits myself instead of dispatching them: the two `addopts` lines t
    - Two more from review 2, whose wording was not kept: a function takes its configuration as an argument, and a module sets no global state at import.
 3. **`CLAUDE.md` changed**: a Commands section and the note about the shared simulator, as this ticket requires. Please read it.
 4. **Your machine changed.** `uv` was missing, so I installed it with Homebrew (0.13.10); Homebrew ran its routine cleanup of old versions and cached downloads as it did so. uv then downloaded CPython 3.12.16, and `npx` cached `allure@3.33.0`.
+
+### Follow-up, 2026-11-28
+
+Settled after this record, in the main session. The hooks are now under ruff (py39 target) and strict mypy, so decision 8 and item 1 above no longer hold. The spec and this ticket now say "state" for the quote and payment status pair, as the code does. The guardian's proposed rules are in `CODING_STANDARDS.md`.

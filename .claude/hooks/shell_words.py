@@ -1,15 +1,28 @@
-"""Split a Bash command into simple commands, keeping quoted text whole.
+"""Split a Bash command into simple commands; quoted text stays whole, never read as a command."""
 
-Shared by the project hooks so that words inside a quoted commit message are
-never mistaken for commands.
-"""
-
+import os
 import re
 import shlex
 
 _OPERATORS = ";&|()\n"
+_OPERATOR_CHARACTER = f"[{re.escape(_OPERATORS)}]"
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_PREFIXES = {"sudo", "command", "exec", "time", "nohup", "then", "do", "else", "elif", "if", "while", "until", "!", "{"}
+_PREFIXES = {
+    "sudo",
+    "command",
+    "exec",
+    "time",
+    "nohup",
+    "then",
+    "do",
+    "else",
+    "elif",
+    "if",
+    "while",
+    "until",
+    "!",
+    "{",
+}
 
 
 def _tokens(command: str) -> list[str]:
@@ -20,14 +33,15 @@ def _tokens(command: str) -> list[str]:
 
 
 def simple_commands(command: str) -> list[list[str]]:
-    """Each simple command's words, with leading assignments and shell keywords removed."""
+    """Each simple command's words, minus leading assignments, keywords and wrappers like `sudo`."""
     try:
         tokens = _tokens(command)
     except ValueError:
-        tokens = re.split(r"\s+|(?=[;&|()\n])|(?<=[;&|()\n])", command)
-    commands, current = [], []
+        tokens = re.split(rf"\s+|(?={_OPERATOR_CHARACTER})|(?<={_OPERATOR_CHARACTER})", command)
+    commands: list[list[str]] = []
+    current: list[str] = []
     for token in tokens + [";"]:
-        if token and all(ch in _OPERATORS for ch in token):
+        if token and all(character in _OPERATORS for character in token):
             if current:
                 commands.append(current)
             current = []
@@ -41,3 +55,7 @@ def simple_commands(command: str) -> list[list[str]]:
 
 def all_words(command: str) -> list[str]:
     return [word for words in simple_commands(command) for word in words]
+
+
+def program_name(words: list[str]) -> str:
+    return os.path.basename(words[0])

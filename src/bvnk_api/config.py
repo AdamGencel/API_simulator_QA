@@ -19,7 +19,7 @@ class Settings:
 
 
 def load_settings() -> Settings:
-    """Settings from BVNK_* environment variables, falling back to the defaults."""
+    """BVNK_* environment settings, or the defaults; a non-numeric duration raises ValueError."""
     return Settings(
         base_url=os.environ.get("BVNK_BASE_URL", _DEFAULT_BASE_URL),
         request_timeout_seconds=_seconds_from_env(

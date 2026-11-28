@@ -53,7 +53,7 @@ The repository ships the AI workflow that built it: agent instructions, coding s
 24. As a maintainer, I want lint and type checks to run before the tests in CI, so that style and type errors fail fast.
 25. As a maintainer, I want test files named by behaviour area, so that I can tell from a file name where a new test belongs.
 26. As a maintainer, I want failure messages that state the values compared, so that I can diagnose a failure without rerunning it.
-27. As a maintainer, I want the wait for settlement to record each status change in the report, so that a timed-out test shows the path it took.
+27. As a maintainer, I want the wait for settlement to record each state change in the report, so that a timed-out test shows the path it took.
 28. As a maintainer, I want dependencies locked, so that every machine installs exactly what CI ran.
 
 ### Engineer opening a pull request
@@ -82,7 +82,7 @@ The repository ships the AI workflow that built it: agent instructions, coding s
 41. As a reviewer, I want the 420 TRX → USDT trade proven end to end, so that the second mandatory test is met.
 42. As a reviewer, I want the 987 TRX → ETH trade proven end to end, so that the third mandatory test is met.
 43. As a reviewer, I want each trade to check its preconditions first (both wallets exist, are active, and the source wallet holds enough), so that a failed precondition is reported as such and never as a defect.
-44. As a reviewer, I want each quote checked against the request before acceptance (currencies, wallets, amount, pending status, a 20-second acceptance window), so that the test trades what it asked for.
+44. As a reviewer, I want each quote checked against the request before acceptance (currencies, wallets, amount, pending state, a 20-second acceptance window), so that the test trades what it asked for.
 45. As a reviewer, I want each trade's quote to move from pending to accepted to settled, so that the quote lifecycle is verified.
 46. As a reviewer, I want a trade created by naming the target amount proven end to end, so that the API's second quoting mode is covered and its pricing quirks are reported.
 
@@ -133,7 +133,7 @@ The package separates knowledge about the API from the tests:
   - Wallet status (`status`): `ACTIVE`.
   - A quote names its wallets in `usePayInMethod.id` (source) and `usePayOutMethod.id` (target).
   - A status outside these sets fails at the API layer with an error naming the field and the value, so a contract change surfaces as one clear failure. A correct fix for BUG-03 may introduce a new final status; adding it to the set is then a deliberate change.
-- **Settlement**: waits for a quote to reach an expected final state, settled or expired. Polls every 0.5 seconds and stops on any final state. Reaching the expected state returns the quote; any other final state, or the timeout (15 seconds by default, measured from acceptance or, for expiry, from the quote's own acceptance expiry), fails with the last status seen. Each status change becomes an Allure step.
+- **Settlement**: waits for a quote to reach an expected final state, settled or expired. Polls every 0.5 seconds and stops on any final state. Reaching the expected state returns the quote; any other final state, or the timeout (15 seconds by default, measured from acceptance or, for expiry, from the quote's own acceptance expiry), fails with the last state seen. Each state change becomes an Allure step.
 - **Money**: the service fee rate (0.01%, from the brief), the expected fee, the expected output amount, and the price tolerance.
 - **Assertions**: named money and balance assertions whose failure messages state the values compared.
 
@@ -190,7 +190,7 @@ GitHub Actions, one workflow:
 - Public GitHub repository with a neutral name that does not mention BVNK. The brief's PDF is not committed; the README summarises the task.
 - Ships: README, the known-defect register, agent instructions with install, test, lint and type-check commands, coding standards, the glossary, ADRs, the discovery record, this spec and its tickets, the OpenAPI snapshot, the CI workflow, the two Claude Code skills, and the build's agent team and hooks:
   - **Agents:** `technical-pm` (Fable 5.2; plans each ticket, settles questions, gates on a 5/5 scorecard, commits), `engineer` and `qa-engineer` (Opus 5.5; framework code and tests), `research-team` (Opus 5.5; five researchers who argue a hard question to one answer), `best-practices-guardian` (read-only review against the standards and glossary).
-  - **Hooks:** `block-cd` (keeps every agent in the repo root), `guard-git` (approval for pushes and deletions; blocks force-pushes, remote deletions, commits that skip checks, and committing secrets files), `guard-env` (blocks reading secrets files).
+  - **Hooks:** `block-cd` (keeps every agent in the repo root), `guard-git` (approval for pushes and deletions; blocks force-pushes, remote deletions, commits that skip checks, and committing secrets files), `guard-env` (blocks any tool call that names a secrets file).
   - Each ticket's `## Comments` records the PM's scorecard and the guardian's verdict, as evidence the agents did the work.
 - The best-practices-guardian agent reviews every change before commit. One commit per ticket.
 
@@ -214,7 +214,7 @@ GitHub Actions, one workflow:
 - **One seam: the simulator's public HTTP API, exercised through the API layer.** Every test checks the simulator's external behaviour as a customer sees it. No test reaches into the suite's own helpers, and none mocks the simulator.
 - **A good test** states one behaviour in its name, arranges its own account, acts through the API layer, and asserts the business outcome: status, response contents, state transition, and the balances that should and should not move. Negative tests also assert that nothing changed.
 - **Expected values** come from the brief, the test's own inputs or an earlier response, never from the response under assertion. Where the spec is silent, the exact behaviour observed in discovery is the contract.
-- **Waiting** is always on a condition with a timeout, with no exceptions: even expiry is awaited by polling for the expired status.
+- **Waiting** is always on a condition with a timeout, with no exceptions: even expiry is awaited by polling for the expired state.
 - **The suite's own arithmetic** is not unit-tested offline. Every trade test runs the doubled-fee control on its live quote, so each run proves the money checks can still fail; the tolerance was also checked by hand against the trades recorded in discovery and 30 fresh quotes.
 - **Prior art**: none in the repo; this is its first code. `CODING_STANDARDS.md` is the reference for test style.
 
