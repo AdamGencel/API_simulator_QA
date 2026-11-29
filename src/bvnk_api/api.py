@@ -92,6 +92,9 @@ class TradingApi:
         }
         return Quote.model_validate(self._request("POST", _QUOTES_PATH, body))
 
+    def list_quotes(self) -> list[Quote]:
+        return [Quote.model_validate(quote) for quote in self._request("GET", _QUOTES_PATH)]
+
     def get_quote(self, quote_uuid: str) -> Quote:
         return Quote.model_validate(self._request("GET", f"{_QUOTES_PATH}/{quote_uuid}"))
 

@@ -6,6 +6,8 @@ from bvnk_api.api import TradingApi
 from bvnk_api.config import Settings, load_settings
 from bvnk_api.models import Wallet
 
+pytest_plugins = ["bvnk_api.known_defects"]
+
 
 @pytest.fixture(scope="session")
 def settings() -> Settings:
