@@ -89,19 +89,22 @@ def assert_doubled_fee_is_caught(
 def assert_quote_request_rejected(
     request: Callable[[], Quote], *, statuses: Collection[int]
 ) -> None:
-    """Assert the quote request raises ApiError with one of `statuses` instead of a quote."""
+    """Assert the quote request is rejected with one of `statuses`; a 5xx's ApiError propagates."""
     __tracebackhide__ = True
     expected = f"expected a rejection with {' or '.join(map(str, sorted(statuses)))}"
     try:
         quote = request()
     except ApiError as error:
+        # A server error is no defect's symptom, so it stays an unexpected failure.
+        if error.status >= 500:
+            raise
         if error.status not in statuses:
             raise AssertionError(f"{error}; {expected}") from None
         return
     raise AssertionError(
         f"The quote request created quote {quote.uuid} with source amount "
-        f"{quote.source_amount} {quote.source_currency} and output amount "
-        f"{quote.output_amount} {quote.target_currency}; {expected}"
+        f"{quote.source_amount:f} {quote.source_currency} and output amount "
+        f"{quote.output_amount:f} {quote.target_currency}; {expected}"
     )
 
 

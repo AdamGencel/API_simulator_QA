@@ -116,7 +116,7 @@ The host and token are as in BUG-01. Step 7 must land inside the stale quote's 2
 
 ## BUG-04: A negative source amount is quoted, and accepting it runs the trade in reverse
 
-**Test:** `tests/test_quote_validation.py::test_negative_source_amount_is_rejected_without_creating_a_quote`
+**Test:** `tests/test_quote_validation.py::test_invalid_quote_request_is_rejected_without_creating_a_quote[negative-source-amount]`
 
 **Steps to reproduce**
 
@@ -155,3 +155,57 @@ Host: `https://qa-simulator.test.bvnk.com`. Every call after the first sends `Au
 - At settlement the ETH wallet's balance rises by exactly 1 ETH, the TRX wallet's balance falls by exactly the quote's output amount, and the USDT wallet does not change.
 
 **Impact:** the trade settles in the direction opposite to the one requested: the quote names ETH as the source and TRX as the target, but the account receives 1 ETH and pays TRX. The service fee is negative, so the platform pays the 0.01% instead of keeping it: the account pays 0.9999 x price TRX for 1 ETH, which was 1.23 to 1.26 TRX less than the quoted price in the five reproductions. Not checked: whether a reverse trade can take more TRX than the TRX wallet holds.
+
+## BUG-05: A same-currency quote (ETH → ETH) is accepted and credits money with no debit
+
+**Test:** `tests/test_quote_validation.py::test_invalid_quote_request_is_rejected_without_creating_a_quote[same-source-and-target-currency]`
+
+**Steps to reproduce**
+
+The host and token are as in BUG-04.
+
+1. `GET /init` to create an account. Note its `access_token`.
+2. `GET /api/wallet`. Note the `id` and `balance` of the ETH, TRX and USDT wallets.
+3. `POST /api/v1/quote` with BUG-04's body, but `"to": "ETH"`, `"toWallet": <ETH wallet id>` and `"amountIn": "1"`: the ETH wallet on both sides.
+4. `PUT /api/v1/quote/accept/<uuid>`, with the `uuid` from step 3.
+5. `GET /api/v1/quote/<uuid>` until `quoteStatus` is `PAYMENT_OUT_PROCESSED` and `paymentStatus` is `SUCCESS`.
+6. `GET /api/wallet` and compare each wallet's balance with step 2.
+
+**Expected:** the quote request is rejected with 400 or 422, and no quote is created.
+
+**Actual:** on 5 of 5 fresh accounts, on 2026-11-29:
+
+- Step 3 returns 201 and creates a quote in state `PENDING/PENDING` with a source amount of `1.00000000` ETH, a service fee of `0.0001`, a price of `1.00000000` ETH per ETH in four attempts and `1.02777778` in one, and an output amount of `0.99990000` or `1.02767500` ETH. The output amount equals (source amount - service fee) x price, to ETH's 8 decimal places. `GET /api/v1/quote` then listed the quote every time.
+- Step 4 returns 200 with state `ACCEPTED/PROCESSING`.
+- The trade reaches settlement, `PAYMENT_OUT_PROCESSED/SUCCESS`, first seen 5.1 to 5.3 seconds after acceptance.
+- The ETH wallet's balance rises from 3.7 by exactly the quote's output amount, 0.9999 or 1.027675 ETH. The 1 ETH source amount is absent from the final balance. The TRX and USDT wallets do not change.
+- The test stops at step 3. In its 7 saved runs the same day the request returned 201 every time, with an output amount of 0.9999 ETH five times, 1.02692432 once and 0.97287568 once.
+
+**Impact:** a trade between a wallet and itself creates money: in each reproduction the ETH wallet ended 0.9999 to 1.027675 ETH above its starting balance, with no debit in it. The price of ETH in ETH is also not always 1: the test's runs saw an output amount below 0.9999 as well as above it. Inferred, not confirmed: settlement writes the debit and the credit to the same wallet, each computed from its balance before the trade, so the credit replaces the debit (the lost update of BUG-01). Not checked: TRX → TRX and USDT → USDT; a quote by target amount; a source amount above the wallet's balance; and whether the gain repeats on further trades.
+
+## BUG-06: A source amount below the currency's precision is quoted as zero, and accepting it credits the target with nothing debited
+
+**Test:** `tests/test_quote_validation.py::test_invalid_quote_request_is_rejected_without_creating_a_quote[source-amount-below-the-currency-precision]`
+
+**Steps to reproduce**
+
+The host and token are as in BUG-04.
+
+1. `GET /init` to create an account. Note its `access_token`.
+2. `GET /api/wallet`. Note the `id` and `balance` of the ETH, TRX and USDT wallets.
+3. `POST /api/v1/quote` with BUG-04's body, but `"amountIn": "0.000000001"`: a tenth of ETH's smallest unit, as ETH has 8 decimal places.
+4. `PUT /api/v1/quote/accept/<uuid>`, with the `uuid` from step 3.
+5. `GET /api/v1/quote/<uuid>` until `quoteStatus` is `PAYMENT_OUT_PROCESSED` and `paymentStatus` is `SUCCESS`.
+6. `GET /api/wallet` and compare each wallet's balance with step 2.
+
+**Expected:** the quote request is rejected with 400 or 422, and no quote is created.
+
+**Actual:** on 5 of 5 fresh accounts, on 2026-11-29:
+
+- Step 3 returns 201 and creates a quote in state `PENDING/PENDING` with a source amount of `0E-8` ETH, zero at ETH's 8 decimal places; a service fee of `1E-13`, which is 0.01% of the 0.000000001 sent, not of the quoted zero; a price of 12,351.35 to 12,783.78 TRX per ETH; and an output amount of `0.000012` or `0.000013` TRX. The output amount equals the 0.000000001 sent x price, rounded to TRX's 6 decimal places; the service fee would move it by about 0.000000001 TRX, too little to show. `GET /api/v1/quote` then listed the quote every time.
+- Step 4 returns 200 with state `ACCEPTED/PROCESSING`.
+- The trade reaches settlement, `PAYMENT_OUT_PROCESSED/SUCCESS`, first seen 5.0 to 5.3 seconds after acceptance.
+- The TRX wallet's balance rises by exactly the quote's output amount, 0.000012 or 0.000013 TRX. The ETH and USDT wallets do not change.
+- The test stops at step 3. In its 7 saved runs the same day the request returned 201 every time, with a source amount of zero and an output amount of 0.000012 or 0.000013 TRX.
+
+**Impact:** the account receives TRX and pays no ETH, so each such trade creates money: 0.000012 to 0.000013 TRX in each reproduction. Inferred, not confirmed: the simulator prices the quote from the amount as sent but debits the source amount rounded to ETH's precision, which is zero. Not checked: whether the gain repeats on further trades; an amount with a sub-precision part above zero at ETH's precision, such as 1.000000009; other source currencies; and a target amount below the target currency's precision.
