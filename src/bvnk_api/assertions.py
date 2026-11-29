@@ -1,9 +1,88 @@
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Mapping
 from decimal import Decimal
 
-from bvnk_api.models import Wallet
+from bvnk_api.models import ACCEPTANCE_WINDOW, PENDING_STATE, Quote, Wallet, WalletStatus
+from bvnk_api.money import expected_output_amount, expected_service_fee, price_tolerance
 
 _NO_WALLET = "(no wallet)"
+
+
+class PreconditionError(Exception):
+    """A starting state that does not allow the test's trade: a broken test, not a defect."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(f"Test precondition not met: {reason}")
+
+
+def require_wallets_ready_to_trade(
+    wallets: Mapping[str, Wallet],
+    source_currency: str,
+    target_currency: str,
+    source_amount: Decimal,
+) -> tuple[Wallet, Wallet]:
+    """Return the source and target wallets, or raise PreconditionError if they cannot trade."""
+    __tracebackhide__ = True
+    source = _active_wallet(wallets, source_currency, role="source")
+    target = _active_wallet(wallets, target_currency, role="target")
+    if source.balance < source_amount:
+        raise PreconditionError(
+            f"source {_wallet_name(source.currency, source.id)} "
+            f"holds {source.balance}, less than the {source_amount} needed"
+        )
+    return source, target
+
+
+def assert_quote_matches_request(
+    quote: Quote, *, source: Wallet, target: Wallet, source_amount: Decimal
+) -> None:
+    """Assert the quote matches the request, is pending and has the full acceptance window."""
+    __tracebackhide__ = True
+    comparisons: list[tuple[str, object, object]] = [
+        ("source currency", source.currency, quote.source_currency),
+        ("target currency", target.currency, quote.target_currency),
+        ("source wallet ID", source.id, quote.source_wallet_id),
+        ("target wallet ID", target.id, quote.target_wallet_id),
+        ("source amount", source_amount, quote.source_amount),
+        ("state", PENDING_STATE, quote.state),
+        ("acceptance window", ACCEPTANCE_WINDOW, quote.acceptance_expires_at - quote.created_at),
+    ]
+    mismatches = [
+        f"{field} is {actual}, expected {expected}"
+        for field, expected, actual in comparisons
+        if actual != expected
+    ]
+    if mismatches:
+        raise AssertionError(
+            f"Quote {quote.uuid} does not match the request: {'; '.join(mismatches)}"
+        )
+
+
+def assert_fee_and_price(quote: Quote, *, source_amount: Decimal, target_precision: int) -> None:
+    """Assert the quote's service fee is exact and its output amount follows from fee and price."""
+    __tracebackhide__ = True
+    _assert_service_fee(quote, source_amount)
+    _assert_price(quote, source_amount, target_precision)
+
+
+def assert_doubled_fee_is_caught(
+    quote: Quote, *, source_amount: Decimal, target_precision: int, price_check_must_fail: bool
+) -> None:
+    """Assert a doubled fee fails the fee check, and the price check if `price_check_must_fail`."""
+    __tracebackhide__ = True
+    doubled = quote.model_copy(update={"service_fee": quote.service_fee * 2})
+    passing_checks: list[str] = []
+    if not _fails(lambda: _assert_service_fee(doubled, source_amount)):
+        passing_checks.append("fee check")
+    if price_check_must_fail and not _fails(
+        lambda: _assert_price(doubled, source_amount, target_precision)
+    ):
+        passing_checks.append("price check")
+    if passing_checks:
+        raise AssertionError(
+            f"With quote {quote.uuid}'s service fee doubled from {quote.service_fee} to "
+            f"{doubled.service_fee}, the {' and the '.join(passing_checks)} still passed "
+            f"and can no longer catch a wrong fee"
+        )
 
 
 def assert_balance_changed(before: Wallet, after: Wallet, *, by: Decimal) -> None:
@@ -62,3 +141,52 @@ def _balance_move(
 
 def _wallet_name(currency: str, wallet_id: int) -> str:
     return f"{currency} wallet {wallet_id}"
+
+
+def _active_wallet(wallets: Mapping[str, Wallet], currency: str, *, role: str) -> Wallet:
+    __tracebackhide__ = True
+    wallet = wallets.get(currency)
+    if wallet is None:
+        raise PreconditionError(
+            f"no {role} {currency} wallet; the account holds "
+            f"{', '.join(sorted(wallets)) or 'no wallets'}"
+        )
+    if wallet.status != WalletStatus.ACTIVE:
+        raise PreconditionError(
+            f"{role} {_wallet_name(wallet.currency, wallet.id)} "
+            f"is {wallet.status}, not {WalletStatus.ACTIVE}"
+        )
+    return wallet
+
+
+def _fails(check: Callable[[], None]) -> bool:
+    try:
+        check()
+    except AssertionError:
+        return True
+    return False
+
+
+def _assert_service_fee(quote: Quote, source_amount: Decimal) -> None:
+    __tracebackhide__ = True
+    expected = expected_service_fee(source_amount)
+    if quote.service_fee != expected:
+        raise AssertionError(
+            f"Quote {quote.uuid} service fee is {quote.service_fee}, expected {expected:f} "
+            f"for the source amount {source_amount}"
+        )
+
+
+def _assert_price(quote: Quote, source_amount: Decimal, target_precision: int) -> None:
+    __tracebackhide__ = True
+    expected = expected_output_amount(
+        source_amount, service_fee=quote.service_fee, price=quote.price
+    )
+    difference = quote.output_amount - expected
+    tolerance = price_tolerance(source_amount, target_precision=target_precision)
+    if abs(difference) > tolerance:
+        raise AssertionError(
+            f"Quote {quote.uuid} output amount is {quote.output_amount}, expected {expected:f} "
+            f"= ({source_amount} - {quote.service_fee}) x {quote.price}: "
+            f"a difference of {difference:+f}, beyond the tolerance of {tolerance:f}"
+        )

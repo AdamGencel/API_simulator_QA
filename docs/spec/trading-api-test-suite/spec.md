@@ -144,7 +144,7 @@ The package separates knowledge about the API from the tests:
 - Output amount ≈ (source amount − service fee) × price, within a tolerance of source amount × 0.5e-8 (the price is rounded to 8 decimal places) plus half a unit of the target currency's precision (the output amount is itself rounded). This was checked against all three trades recorded in discovery; a tolerance without the second term fails the 1 ETH → TRX trade.
 - No wallet other than source and target changes.
 - Balances are compared only after settlement.
-- **Doubled-fee control:** after a trade's money checks pass, the same fee and price checks run once more on a copy of the live quote with its fee doubled, and must fail. If the control passes, the checks have lost the power to catch a wrong fee, and the test fails saying so. The control uses live data only; it guards the checks themselves.
+- **Doubled-fee control:** after a trade's money checks pass, the same fee and price checks run once more on a copy of the live quote with its fee doubled. The fee check must fail, and the price check only where the fee moves the output amount by more than twice the tolerance; each trade's test data states whether its price check must fail. If the control passes, the checks have lost the power to catch a wrong fee, and the test fails saying so. The control uses live data only; it guards the checks themselves.
 - On a low-value pair one quote cannot prove the fee was deducted: the displayed price keeps about four significant digits, so the tolerance is about 60% of the fee's effect on the output amount. A quote-only test therefore applies the fee and price checks to 30 fresh 987 TRX → ETH quotes, none accepted, and reports every failing quote. Each quote's price is rounded differently, so a wrong fee rate falls outside the tolerance on some of them. Verified live: the correct fee passed all 30 (worst at 92% of the tolerance); a half-rate fee failed 5 of 30, so 30 quotes catch it about 99.6% of the time. The test cannot fail on correct behaviour; its power against a wrong rate is statistical, and the README says so.
 
 ### Tests
@@ -189,10 +189,10 @@ GitHub Actions, one workflow:
 
 - Public GitHub repository with a neutral name that does not mention BVNK. The brief's PDF is not committed; the README summarises the task.
 - Ships: README, the known-defect register, agent instructions with install, test, lint and type-check commands, coding standards, the glossary, ADRs, the discovery record, this spec and its tickets, the OpenAPI snapshot, the CI workflow, the two Claude Code skills, and the build's agent team and hooks:
-  - **Agents:** `technical-pm` (Fable 5.2; plans each ticket, settles questions, gates on a 5/5 scorecard, commits), `engineer` and `qa-engineer` (Opus 5.5; framework code and tests), `research-team` (Opus 5.5; five researchers who argue a hard question to one answer), `best-practices-guardian` (read-only review against the standards and glossary).
+  - **Agents:** `technical-pm` (Fable 5.2; plans each ticket, settles questions, gates on a 5/5 scorecard, leaves the work uncommitted), `engineer` and `qa-engineer` (Opus 5.5; framework code and tests), `research-team` (Opus 5.5; five researchers who argue a hard question to one answer), `best-practices-guardian` (read-only review against the standards and glossary).
   - **Hooks:** `block-cd` (keeps every agent in the repo root), `guard-git` (approval for pushes and deletions; blocks force-pushes, remote deletions, commits that skip checks, and committing secrets files), `guard-env` (blocks any tool call that names a secrets file).
   - Each ticket's `## Comments` records the PM's scorecard and the guardian's verdict, as evidence the agents did the work.
-- The best-practices-guardian agent reviews every change before commit. One commit per ticket.
+- The best-practices-guardian agent reviews every change before commit. One commit per ticket, made only when the candidate says so.
 
 ### README order
 
