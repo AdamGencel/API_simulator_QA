@@ -1,6 +1,7 @@
 from collections.abc import Callable, Collection, Iterable, Mapping
 from decimal import Decimal
 
+from bvnk_api.api import ApiError
 from bvnk_api.models import ACCEPTANCE_WINDOW, PENDING_STATE, Quote, Wallet, WalletStatus
 from bvnk_api.money import expected_output_amount, expected_service_fee, price_tolerance
 
@@ -85,6 +86,25 @@ def assert_doubled_fee_is_caught(
         )
 
 
+def assert_quote_request_rejected(
+    request: Callable[[], Quote], *, statuses: Collection[int]
+) -> None:
+    """Assert the quote request raises ApiError with one of `statuses` instead of a quote."""
+    __tracebackhide__ = True
+    expected = f"expected a rejection with {' or '.join(map(str, sorted(statuses)))}"
+    try:
+        quote = request()
+    except ApiError as error:
+        if error.status not in statuses:
+            raise AssertionError(f"{error}; {expected}") from None
+        return
+    raise AssertionError(
+        f"The quote request created quote {quote.uuid} with source amount "
+        f"{quote.source_amount} {quote.source_currency} and output amount "
+        f"{quote.output_amount} {quote.target_currency}; {expected}"
+    )
+
+
 def assert_balance_changed(before: Wallet, after: Wallet, *, by: Decimal) -> None:
     """Assert the wallet's balance moved by exactly `by`, signed."""
     __tracebackhide__ = True
@@ -118,9 +138,8 @@ def assert_other_wallets_unchanged(
     ]
     if moves:
         traded_names = ", ".join(_wallet_name(wallet.currency, wallet.id) for wallet in traded)
-        raise AssertionError(
-            f"Wallets other than the traded {traded_names} moved: {'; '.join(moves)}"
-        )
+        other_wallets = f"Wallets other than the traded {traded_names}" if traded else "Wallets"
+        raise AssertionError(f"{other_wallets} moved: {'; '.join(moves)}")
 
 
 def _balances_outside(

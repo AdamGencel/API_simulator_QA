@@ -16,6 +16,7 @@ Committing means any git command that creates a commit: `commit` (including `--a
 | Install (Python 3.12, locked dependencies) | `uv sync` |
 | Install the commit-time checks, once per clone | `uv run pre-commit install` |
 | Test | `uv run pytest` |
+| Test without known defects, the pull request mode | `uv run pytest -m "not known_bug"` |
 | Lint | `uv run ruff check` and `uv run ruff format --check` |
 | Type-check | `uv run mypy` |
 | Every commit-time check at once, including the layout checks | `uv run pre-commit run --all-files` |

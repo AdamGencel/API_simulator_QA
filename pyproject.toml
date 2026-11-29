@@ -60,6 +60,13 @@ select = [
 strict = true
 files = ["src", "tests", "scripts", ".claude/hooks"]
 plugins = ["pydantic.mypy"]
+# allure's label API has no type hints.
+untyped_calls_exclude = ["allure_commons"]
+
+# xdist ships type hints without a py.typed marker.
+[[tool.mypy.overrides]]
+module = ["xdist", "xdist.*"]
+follow_untyped_imports = true
 
 [tool.pytest]
 testpaths = ["tests"]

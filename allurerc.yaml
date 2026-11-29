@@ -1,0 +1,9 @@
+categories:
+  - name: Product defects
+    matchers:
+      statuses: [failed]
+      # Mirrors the bug ID prefix src/bvnk_api/known_defects.py writes into a known defect's failure.
+      message: '^AssertionError: BUG-\d+: '
+  - name: Test defects
+    matchers:
+      statuses: [failed, broken]
