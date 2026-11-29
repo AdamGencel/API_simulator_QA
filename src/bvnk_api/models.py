@@ -38,6 +38,8 @@ _SETTLED_STATE = QuoteState(QuoteStatus.PAYMENT_OUT_PROCESSED, PaymentStatus.SUC
 _EXPIRED_STATE = QuoteState(QuoteStatus.EXPIRED, PaymentStatus.EXPIRED)
 _FINAL_STATES = frozenset({_SETTLED_STATE, _EXPIRED_STATE})
 ACCEPTANCE_WINDOW = timedelta(seconds=20)
+# The simulator stamps quote times in whole seconds, so a quote may expire up to 1 s early.
+EARLIEST_EXPIRY_AGE = ACCEPTANCE_WINDOW - timedelta(seconds=1)
 
 
 class _ApiResponse(BaseModel):
@@ -74,6 +76,10 @@ class Quote(_ApiResponse):
     @property
     def is_settled(self) -> bool:
         return self.state == _SETTLED_STATE
+
+    @property
+    def is_expired(self) -> bool:
+        return self.state == _EXPIRED_STATE
 
     @property
     def is_final(self) -> bool:

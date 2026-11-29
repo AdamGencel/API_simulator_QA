@@ -41,7 +41,7 @@ class ApiError(Exception):
 
 
 class TradingApi:
-    """The simulator's trading API as one account: a method per endpoint and a raw quote request."""
+    """The simulator's trading API as one account: a method per endpoint and two quote variants."""
 
     def __init__(self, settings: Settings, token: str | None = None) -> None:
         headers = {_AUTH_HEADER: f"Bearer {token}"} if token is not None else {}
@@ -95,6 +95,17 @@ class TradingApi:
             **_QUOTE_REQUEST_DEFAULTS,
         }
         return self.create_quote_with_body(body)
+
+    def create_quote_between_wallets(
+        self, source: Wallet, target: Wallet, source_amount: Decimal
+    ) -> Quote:
+        return self.create_quote(
+            source_currency=source.currency,
+            target_currency=target.currency,
+            source_wallet_id=source.id,
+            target_wallet_id=target.id,
+            source_amount=source_amount,
+        )
 
     def create_quote_with_body(self, body: Mapping[str, object]) -> Quote:
         """Request a quote with `body` sent as given, so a test can send a malformed one."""

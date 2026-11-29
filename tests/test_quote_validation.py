@@ -1,4 +1,4 @@
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -6,7 +6,7 @@ import pytest
 
 from bvnk_api.api import ApiError, TradingApi
 from bvnk_api.assertions import (
-    assert_other_wallets_unchanged,
+    assert_account_unchanged,
     assert_quote_request_rejected,
     require_wallets_ready_to_trade,
 )
@@ -75,6 +75,7 @@ class _QuoteRequest:
 def test_invalid_quote_request_is_rejected_without_creating_a_quote(
     api: TradingApi,
     wallets_before: dict[str, Wallet],
+    quotes_before: list[Quote],
     quote_request: _QuoteRequest,
     rejection_statuses: tuple[int, ...],
 ) -> None:
@@ -84,7 +85,6 @@ def test_invalid_quote_request_is_rejected_without_creating_a_quote(
         quote_request.target_wallet_currency,
         _VALID_SOURCE_AMOUNT,
     )
-    quotes_before = api.list_quotes()
 
     assert_quote_request_rejected(
         lambda: api.create_quote(
@@ -98,7 +98,7 @@ def test_invalid_quote_request_is_rejected_without_creating_a_quote(
         statuses=rejection_statuses,
     )
 
-    _assert_account_unchanged(api, quotes_before, wallets_before.values())
+    assert_account_unchanged(api, quotes_before, wallets_before.values())
 
 
 @pytest.mark.parametrize(
@@ -115,20 +115,11 @@ def test_invalid_quote_request_is_rejected_without_creating_a_quote(
 def test_malformed_request_is_rejected_with_422_and_changes_nothing(
     api: TradingApi,
     wallets_before: dict[str, Wallet],
+    quotes_before: list[Quote],
     send_malformed_request: Callable[[TradingApi], object],
 ) -> None:
-    quotes_before = api.list_quotes()
-
     with pytest.raises(ApiError) as rejection:
         send_malformed_request(api)
 
     assert rejection.value.status == 422
-    _assert_account_unchanged(api, quotes_before, wallets_before.values())
-
-
-def _assert_account_unchanged(
-    api: TradingApi, quotes_before: list[Quote], wallets_before: Iterable[Wallet]
-) -> None:
-    """Assert the account's quotes and wallet balances are what they were before the request."""
-    assert api.list_quotes() == quotes_before
-    assert_other_wallets_unchanged(wallets_before, api.list_wallets(), traded=())
+    assert_account_unchanged(api, quotes_before, wallets_before.values())
