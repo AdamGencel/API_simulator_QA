@@ -15,3 +15,13 @@
 - [ ] If the price check fails as discovery suggests, the inverted price becomes BUG-07 in the known-defect register, with its `known_bug` marker, steps to reproduce and impact.
 - [ ] The target-amount findings are recorded for the README's minor issues and known defects.
 - [ ] The best-practices-guardian review passes, and the work lands as one commit.
+
+## Comments
+
+### From ticket 02 (technical PM, 2026-11-28)
+
+Ticket 02 built the checks this ticket applies to 30 quotes:
+
+- `assert_fee_and_price(quote, source_amount=..., target_precision=...)` is the fee check and the price check as one unit. It raises on the first failing check, so listing every failing quote needs a helper around it.
+- The doubled-fee control does not require the price check on 987 TRX → ETH: the fee moves the output amount by 1.57 to 1.63 tolerances, so its test data sets `price_check_must_fail` to `False`. This test is what covers that pair.
+- Six live 987 TRX → ETH quotes sat between 3% and 92% of the tolerance, on both sides of the expected amount.
