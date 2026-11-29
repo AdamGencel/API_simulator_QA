@@ -4,10 +4,11 @@ from decimal import Decimal
 
 import pytest
 
-from bvnk_api.api import ApiError, TradingApi
+from bvnk_api.api import TradingApi
 from bvnk_api.assertions import (
     assert_account_unchanged,
     assert_quote_request_rejected,
+    rejection_of,
     require_wallets_ready_to_trade,
 )
 from bvnk_api.models import Quote, Wallet
@@ -118,8 +119,7 @@ def test_malformed_request_is_rejected_with_422_and_changes_nothing(
     quotes_before: list[Quote],
     send_malformed_request: Callable[[TradingApi], object],
 ) -> None:
-    with pytest.raises(ApiError) as rejection:
-        send_malformed_request(api)
+    rejection = rejection_of(lambda: send_malformed_request(api))
 
-    assert rejection.value.status == 422
+    assert rejection.status == 422
     assert_account_unchanged(api, quotes_before, wallets_before.values())

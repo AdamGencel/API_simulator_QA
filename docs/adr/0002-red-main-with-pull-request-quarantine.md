@@ -4,4 +4,4 @@ The author of a pull request cannot fix defects in BVNK's simulator, so pull req
 
 ## Consequences
 
-A red `main` is the intended state while defects exist. The README explains it in one sentence, and the run summary names every failure as a known defect or an unexpected one.
+A red `main` is the intended state while defects exist. The README explains it in one sentence, and the run summary names every failure as a known defect, simulator unavailable or unexpected.

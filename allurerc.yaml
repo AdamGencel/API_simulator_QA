@@ -4,6 +4,11 @@ categories:
       statuses: [failed]
       # Mirrors the bug ID prefix src/bvnk_api/known_defects.py writes into a known defect's failure.
       message: '^AssertionError: BUG-\d+: '
+  - name: Simulator unavailable
+    matchers:
+      statuses: [failed, broken]
+      # Mirrors src/bvnk_api/api.py's ApiError message and its simulator-unavailable statuses.
+      message: '^bvnk_api\.api\.ApiError: \S+ \S+ returned 50[234]: '
   - name: Test defects
     matchers:
       statuses: [failed, broken]
