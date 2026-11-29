@@ -87,3 +87,6 @@ addopts = [
 ]
 # The API layer logs each request at INFO, so the reports carry it.
 log_level = "INFO"
+markers = [
+    "slow: waits out the simulator's 20-second quote acceptance window",
+]
