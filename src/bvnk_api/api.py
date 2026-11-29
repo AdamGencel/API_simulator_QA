@@ -1,7 +1,9 @@
+import copy
 import json
 import logging
 from collections.abc import Mapping
 from decimal import Decimal
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from types import TracebackType
 from typing import Any, Self
 
@@ -13,11 +15,14 @@ from bvnk_api.models import Quote, Wallet
 
 _WALLETS_PATH = "/api/wallet"
 _QUOTES_PATH = "/api/v1/quote"
+_ECHO_PATH = "/echo"
 _AUTH_HEADER = "Authorization"
 _ACCESS_TOKEN_FIELD = "access_token"
 _MASK = "***"
 _SECRET_HEADERS = frozenset({_AUTH_HEADER.lower()})
 _SECRET_BODY_FIELDS = frozenset({_ACCESS_TOKEN_FIELD})
+# The load balancer answers these itself when the backend drops out; allurerc.yaml mirrors them.
+_SIMULATOR_UNAVAILABLE_STATUSES = frozenset({502, 503, 504})
 # The simulator requires these quote fields; the suite only ever trades between its own wallets.
 _QUOTE_REQUEST_DEFAULTS = {
     "useMaximum": False,
@@ -34,22 +39,37 @@ class ApiError(Exception):
     """A non-2xx response; `body` is the raw response text, the message shows it masked."""
 
     def __init__(self, method: str, path: str, status: int, body: str) -> None:
-        # One line, because pytest's summary and Allure's status message show only the first.
+        # One line: pytest and Allure show only the first, and allurerc.yaml matches its start.
         super().__init__(f"{method} {path} returned {status}: {_masked_body(body, indent=None)}")
         self.status = status
         self.body = body
 
+    @property
+    def is_server_error(self) -> bool:
+        return self.status >= 500
+
+    @property
+    def is_simulator_unavailable(self) -> bool:
+        return self.status in _SIMULATOR_UNAVAILABLE_STATUSES
+
 
 class TradingApi:
-    """The simulator's trading API as one account: a method per endpoint and two quote variants."""
+    """The simulator's trading API as one account, or with no token: a method per endpoint."""
 
-    def __init__(self, settings: Settings, token: str | None = None) -> None:
-        headers = {_AUTH_HEADER: f"Bearer {token}"} if token is not None else {}
+    def __init__(self, settings: Settings) -> None:
         self._client = httpx.Client(
             base_url=settings.base_url,
             timeout=settings.request_timeout_seconds,
-            headers=headers,
+            # Accounts share this connection, so a cookie set for one must never reach another.
+            cookies=CookieJar(DefaultCookiePolicy(allowed_domains=[])),
         )
+        self._auth_headers: dict[str, str] = {}
+
+    def with_token(self, token: str | None) -> Self:
+        """Return a client sending `token`, or none, on this connection, which its opener closes."""
+        client = copy.copy(self)
+        client._auth_headers = {_AUTH_HEADER: f"Bearer {token}"} if token is not None else {}
+        return client
 
     def __enter__(self) -> Self:
         return self
@@ -120,10 +140,15 @@ class TradingApi:
     def accept_quote(self, quote_uuid: str) -> Quote:
         return Quote.model_validate(self._request("PUT", f"{_QUOTES_PATH}/accept/{quote_uuid}"))
 
+    def echo(self, body: Mapping[str, object]) -> dict[str, Any]:
+        """Send `body` to the echo endpoint and return the response's parsed JSON."""
+        response_json: dict[str, Any] = self._request("POST", _ECHO_PATH, dict(body))
+        return response_json
+
     def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         """Send one call and return its parsed JSON; a non-2xx status raises ApiError."""
         with allure.step(f"{method} {path}"):
-            response = self._client.request(method, path, json=body)
+            response = self._client.request(method, path, json=body, headers=self._auth_headers)
             _record_call(method, path, response)
             if not response.is_success:
                 raise ApiError(method, path, response.status_code, response.text)

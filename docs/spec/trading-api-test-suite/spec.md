@@ -174,7 +174,11 @@ The simulator never returns the correct response for BUG-03 to BUG-06, so there 
 
 ### Run summary
 
-At the end of every run, a pytest hook prints one line separating known defects from unexpected failures, for example "6 failed: known defects BUG-01…BUG-06. Unexpected failures: 0". Allure categories make the same split: failures whose message carries a bug ID are product defects; all others are test defects.
+At the end of every run, a pytest hook prints one line separating known defects from unexpected failures, for example "6 failed: known defects BUG-01…BUG-06. Unexpected failures: 0".
+
+A test ended by a 502, 503 or 504 is counted apart from both, as in "9 failed: known defects BUG-01, BUG-02, BUG-04, BUG-05, BUG-06. Simulator unavailable: 4 (HTTP 503). Unexpected failures: 0". The simulator dropped out while the test ran. The test still fails the run, and the suite does not retry it.
+
+Allure categories make the same split: failures whose message carries a bug ID are product defects; those ended by a 502, 503 or 504 are filed as simulator unavailable; all others are test defects.
 
 ### CI
 
@@ -245,6 +249,7 @@ GitHub Actions, one workflow:
 - Amounts are strings. Prices moved by up to 4% between consecutive quotes.
 - Quote lifecycle: pending; on acceptance, accepted with payment processing; about 5 seconds later, settled with payment success, when balances move. A quote not accepted within 20 seconds expires.
 - Access tokens last 24 hours.
+- Found in ticket 07: the simulator sits behind an AWS load balancer, which answers 502 or 503 with its own HTML page when the backend drops out. On 29 November it did so three times in 72 minutes, for one to four seconds each. AWS documents 504 as the load balancer's own answer too, when the backend does not respond in time, so the suite counts all three. No request limit was found, up to 33 calls a second.
 
 ### Minor issues for the README only
 

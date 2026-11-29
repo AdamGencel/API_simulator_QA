@@ -132,6 +132,18 @@ def assert_acceptance_rejected(accept: Callable[[], Quote], *, statuses: Collect
         )
 
 
+def rejection_of(call: Callable[[], object]) -> ApiError:
+    """Return the 4xx ApiError the call raises; fail if it succeeds; a 5xx's ApiError propagates."""
+    __tracebackhide__ = True
+    try:
+        result = call()
+    except ApiError as error:
+        if error.is_server_error:
+            raise
+        return error
+    raise AssertionError(f"The call succeeded and returned {result!r}; expected a rejection")
+
+
 def assert_account_unchanged(
     api: TradingApi, quotes_before: list[Quote], wallets_before: Iterable[Wallet]
 ) -> None:
@@ -221,7 +233,7 @@ def _quote_unless_rejected(call: Callable[[], Quote], statuses: Collection[int])
         return call()
     except ApiError as error:
         # A server error is no defect's symptom, so it stays an unexpected failure.
-        if error.status >= 500:
+        if error.is_server_error:
             raise
         if error.status not in statuses:
             raise AssertionError(f"{error}; {_expected_rejection(statuses)}") from None
