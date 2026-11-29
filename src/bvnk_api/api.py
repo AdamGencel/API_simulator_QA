@@ -1,5 +1,6 @@
 import json
 import logging
+from collections.abc import Mapping
 from decimal import Decimal
 from types import TracebackType
 from typing import Any, Self
@@ -40,7 +41,7 @@ class ApiError(Exception):
 
 
 class TradingApi:
-    """The simulator's trading API, one method per endpoint, as one account."""
+    """The simulator's trading API as one account: a method per endpoint and a raw quote request."""
 
     def __init__(self, settings: Settings, token: str | None = None) -> None:
         headers = {_AUTH_HEADER: f"Bearer {token}"} if token is not None else {}
@@ -69,7 +70,8 @@ class TradingApi:
     def list_wallets(self) -> list[Wallet]:
         return [Wallet.model_validate(wallet) for wallet in self._request("GET", _WALLETS_PATH)]
 
-    def get_wallet(self, wallet_id: int) -> Wallet:
+    # Takes str too, so a negative test can send a malformed wallet ID.
+    def get_wallet(self, wallet_id: int | str) -> Wallet:
         return Wallet.model_validate(self._request("GET", f"{_WALLETS_PATH}/{wallet_id}"))
 
     def create_quote(
@@ -79,18 +81,24 @@ class TradingApi:
         target_currency: str,
         source_wallet_id: int,
         target_wallet_id: int,
-        source_amount: Decimal,
+        source_amount: Decimal | None = None,
+        target_amount: Decimal | None = None,
     ) -> Quote:
+        amounts = {"amountIn": source_amount, "amountOut": target_amount}
         body = {
             "from": source_currency,
             "to": target_currency,
             "fromWallet": source_wallet_id,
             "toWallet": target_wallet_id,
             # Fixed-point text: str() gives "1E-9" for small amounts and a float loses precision.
-            "amountIn": format(source_amount, "f"),
+            **{name: format(amount, "f") for name, amount in amounts.items() if amount is not None},
             **_QUOTE_REQUEST_DEFAULTS,
         }
-        return Quote.model_validate(self._request("POST", _QUOTES_PATH, body))
+        return self.create_quote_with_body(body)
+
+    def create_quote_with_body(self, body: Mapping[str, object]) -> Quote:
+        """Request a quote with `body` sent as given, so a test can send a malformed one."""
+        return Quote.model_validate(self._request("POST", _QUOTES_PATH, dict(body)))
 
     def list_quotes(self) -> list[Quote]:
         return [Quote.model_validate(quote) for quote in self._request("GET", _QUOTES_PATH)]
