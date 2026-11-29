@@ -2,6 +2,118 @@
 
 This register records each known defect in the simulator: its ID, the steps to reproduce it, and its impact. Each defect has a test marked `@pytest.mark.known_bug("BUG-n")` that asserts the correct behaviour and fails until BVNK fixes the defect.
 
+## BUG-01: Two trades from one wallet, both accepted before the first settles, debit the wallet once
+
+**Test:** `tests/test_trade_concurrency.py::test_source_wallet_is_debited_by_both_source_amounts_when_two_trades_overlap`
+
+**Steps to reproduce**
+
+Host: `https://qa-simulator.test.bvnk.com`. Every call after the first sends `Authorization: Bearer <access_token>`. Steps 5 to 7 run one after another, without pause; the overlap comes from both accepts landing inside the first trade's settlement time, not from parallel requests.
+
+1. `GET /init` to create an account. Note its `access_token`.
+2. `GET /api/wallet`. Note the `id` and `balance` of the ETH, TRX and USDT wallets.
+3. `POST /api/v1/quote` with this body. Note the `uuid` as the first quote.
+
+   ```text
+   {
+     "from": "ETH",
+     "to": "TRX",
+     "fromWallet": <ETH wallet id>,
+     "toWallet": <TRX wallet id>,
+     "amountIn": "1",
+     "useMaximum": false,
+     "useMinimum": false,
+     "reference": "trading-api-test-suite",
+     "payInMethod": "wallet",
+     "payOutMethod": "wallet"
+   }
+   ```
+
+4. `POST /api/v1/quote` with the same body, but `"to": "USDT"`, `"toWallet": <USDT wallet id>` and `"amountIn": "2"`. Note the `uuid` as the second quote.
+5. `PUT /api/v1/quote/accept/<first quote uuid>`.
+6. `PUT /api/v1/quote/accept/<second quote uuid>`.
+7. `GET /api/v1/quote/<first quote uuid>`. It must still be in state `ACCEPTED/PROCESSING`, which shows the two trades overlap.
+8. `GET /api/v1/quote/<uuid>` for each quote until `quoteStatus` is `PAYMENT_OUT_PROCESSED` and `paymentStatus` is `SUCCESS`.
+9. `GET /api/wallet` and compare each wallet's balance with step 2.
+
+**Expected:** the ETH wallet's balance falls by 3, the sum of both source amounts.
+
+**Actual:** on 5 of 5 fresh accounts, on 2026-11-29:
+
+- Steps 3 and 4 return 201 with state `PENDING/PENDING`: 1 ETH → TRX with a service fee of 0.0001, a price of 12,026.32 to 12,916.67 and an output amount of 12,025.113158 to 12,915.375000 TRX; and 2 ETH → USDT with a service fee of 0.0002, a price of 2,756.76 to 2,837.84 and an output amount of 5,512.962162 to 5,675.108108 USDT.
+- Steps 5 and 6 each return 200 with state `ACCEPTED/PROCESSING`, 1.2 to 1.7 seconds apart, with one `GET /api/wallet` between them for the available-balance check. Step 7 reads `ACCEPTED/PROCESSING` every time.
+- Both trades reach settlement, `PAYMENT_OUT_PROCESSED/SUCCESS`, first seen 5.1 to 7.8 seconds after acceptance.
+- The ETH wallet's balance falls by exactly 2, from 3.7 to 1.7: the second trade's source amount. The first trade's 1 ETH debit is absent from the final balance. The TRX wallet rises by exactly the first quote's output amount and the USDT wallet by exactly the second quote's: both credits arrive.
+- The reproductions sent `amountIn` as a JSON number. The test sends it as a string, as in step 3, and accepts the two quotes with no call between them, 0.2 seconds apart in the three runs measured; each of its 8 runs on the same day ended the same way, with the ETH wallet 2 lower instead of 3.
+
+**Available balance at acceptance:** in all fifteen reproductions of BUG-01, BUG-02 and BUG-03, each wallet's `balance` and `available` were read before the first accept, straight after each accept and after settlement. Neither field dropped at acceptance: both stayed at their starting values until settlement, then moved together. `available` equalled `balance` in every reading. So acceptance reserves nothing that either field shows.
+
+**Impact:** the account receives both trades' output amounts and pays only for the second: in each reproduction it kept 1 ETH and still received the first trade's 12,025 to 12,915 TRX, so money is created. Inferred, not confirmed: each settlement writes a balance computed from the wallet's balance before either trade settled, so the second write replaces the first (a lost update). Not checked: the balance between the two settlements, which would show whether the first debit was applied and then overwritten; accepts further apart than 1.7 seconds; three or more overlapping trades; other currency pairs; and whether the first trade's debit survives when the second trade settles first.
+
+## BUG-02: Two trades into one wallet, both accepted before the first settles, credit it once
+
+**Test:** `tests/test_trade_concurrency.py::test_target_wallet_is_credited_with_both_output_amounts_when_two_trades_overlap`
+
+**Steps to reproduce**
+
+The host, token and timing are as in BUG-01.
+
+1. `GET /init` to create an account. Note its `access_token`.
+2. `GET /api/wallet`. Note the `id` and `balance` of the ETH, TRX and USDT wallets.
+3. `POST /api/v1/quote` with BUG-01's body: 1 ETH → TRX. Note the `uuid` as the first quote.
+4. `POST /api/v1/quote` with the same body, but `"from": "USDT"`, `"fromWallet": <USDT wallet id>` and `"amountIn": "100"`. Note the `uuid` as the second quote.
+5. `PUT /api/v1/quote/accept/<first quote uuid>`.
+6. `PUT /api/v1/quote/accept/<second quote uuid>`.
+7. `GET /api/v1/quote/<first quote uuid>`. It must still be in state `ACCEPTED/PROCESSING`, which shows the two trades overlap.
+8. `GET /api/v1/quote/<uuid>` for each quote until `quoteStatus` is `PAYMENT_OUT_PROCESSED` and `paymentStatus` is `SUCCESS`.
+9. `GET /api/wallet` and compare each wallet's balance with step 2.
+
+**Expected:** the TRX wallet's balance rises by the sum of both quotes' output amounts.
+
+**Actual:** on 5 of 5 fresh accounts, on 2026-11-29:
+
+- Steps 3 and 4 return 201 with state `PENDING/PENDING`: 1 ETH → TRX with a service fee of 0.0001, a price of 12,052.63 to 13,138.89 and an output amount of 12,051.426316 to 13,137.575000 TRX; and 100 USDT → TRX with a service fee of 0.01, a price of 4.36190476 to 4.49514563 and an output amount of 436.146857 to 449.469612 TRX.
+- Steps 5 and 6 each return 200 with state `ACCEPTED/PROCESSING`, 1.1 to 1.2 seconds apart, with one `GET /api/wallet` between them for the available-balance check. Step 7 reads `ACCEPTED/PROCESSING` every time.
+- Both trades reach settlement, `PAYMENT_OUT_PROCESSED/SUCCESS`, first seen 5.4 to 6.4 seconds after acceptance.
+- The TRX wallet's balance rises by exactly the second quote's output amount, 436.146857 to 449.469612 TRX. The first quote's 12,051 to 13,138 TRX is absent from the final balance. The ETH wallet falls by exactly 1 and the USDT wallet by exactly 100: both debits are taken.
+- Neither `balance` nor `available` dropped at acceptance; see BUG-01.
+- The reproductions sent `amountIn` as a JSON number. The test sends it as a string and accepts the two quotes with no call between them, 0.2 to 0.3 seconds apart in the three runs measured; each of its 8 runs on the same day ended the same way, with only the second quote's output amount credited.
+
+**Impact:** the account pays for both trades and receives only the second's output amount: in each reproduction it lost 1 ETH, and the 12,051 to 13,138 TRX it bought was not in its TRX wallet once both trades had settled. Inferred, not confirmed: the same lost update as BUG-01, on the target wallet. Not checked: the same limits as BUG-01.
+
+## BUG-03: A quote accepted after its funds were spent elsewhere still settles, leaving a negative balance
+
+**Test:** `tests/test_trade_concurrency.py::test_quote_accepted_after_its_funds_were_spent_does_not_settle_or_leave_a_negative_balance`
+
+**Steps to reproduce**
+
+The host and token are as in BUG-01. Step 7 must land inside the stale quote's 20-second acceptance window.
+
+1. `GET /init` to create an account. Note its `access_token`.
+2. `GET /api/wallet`. Note the `id` and `balance` of the ETH, TRX and USDT wallets. The ETH wallet holds 3.7.
+3. `POST /api/v1/quote` with BUG-01's body, but `"to": "USDT"`, `"toWallet": <USDT wallet id>` and `"amountIn": "3"`. Note the `uuid` as the stale quote.
+4. `POST /api/v1/quote` with BUG-01's body, but `"amountIn": "3"`. Note the `uuid` as the spending quote.
+5. `PUT /api/v1/quote/accept/<spending quote uuid>`.
+6. `GET /api/v1/quote/<spending quote uuid>` until it is `PAYMENT_OUT_PROCESSED/SUCCESS`. `GET /api/wallet`: the ETH wallet now holds 0.7, less than the stale quote's 3.
+7. `PUT /api/v1/quote/accept/<stale quote uuid>`.
+8. `GET /api/v1/quote/<stale quote uuid>` until it reaches a final state.
+9. `GET /api/wallet` and compare each wallet's balance with step 6.
+
+**Expected:** step 7 is rejected, or the stale quote ends in a final state other than settled. Either way no wallet balance goes negative, and no balance moves after step 6. The simulator has never returned a correct response here, so no status code is expected; the test accepts a rejection with 400, 409, 412 or 422.
+
+**Actual:** on 5 of 5 fresh accounts, on 2026-11-29:
+
+- Steps 3 and 4 return 201 with state `PENDING/PENDING`: the stale quote, 3 ETH → USDT, with a service fee of 0.0003, a price of 2,710.53 to 2,810.81 and an output amount of 8,130.765789 to 8,431.589189 USDT; and the spending quote, 3 ETH → TRX, with a service fee of 0.0003, a price of 12,324.32 to 12,702.70 and an output amount of 36,969.275676 to 38,104.297297 TRX.
+- Step 5 returns 200 with state `ACCEPTED/PROCESSING`; the spending trade reaches settlement 5.4 to 5.5 seconds later, and the ETH wallet falls from 3.7 to 0.7.
+- Step 7, 7.4 to 8.8 seconds after the stale quote was created, returns 200 with state `ACCEPTED/PROCESSING`.
+- The stale trade reaches settlement, `PAYMENT_OUT_PROCESSED/SUCCESS`, first seen 5.1 to 5.8 seconds after acceptance.
+- The ETH wallet's balance falls from 0.7 to -2.3. The USDT wallet rises by exactly the stale quote's output amount. The TRX wallet does not change after step 6.
+- The reproductions sent `amountIn` as a JSON number. The test sends it as a string and accepts the stale quote 5.8 to 6.3 seconds after requesting it in the three runs measured; each of its 8 runs on the same day left the ETH wallet at -2.3.
+
+**Available balance at acceptance:** straight after step 7, the ETH wallet's `balance` and `available` both read 0.7, less than the stale quote's 3. Acceptance neither refused the quote for want of funds nor reserved any; the same held for every acceptance in BUG-01 and BUG-02.
+
+**Impact:** an account can spend funds it no longer holds: in each reproduction it received 8,131 to 8,432 USDT for 3 ETH when its ETH wallet held 0.7, and its ETH wallet was left at -2.3. Inferred, not confirmed: funds are checked only when a quote is created, not at acceptance or at settlement. Not checked: whether a wallet with a negative balance can still be quoted or traded from, how far below zero a balance can go, and a stale quote accepted while the spending trade is still processing, which would mix this defect with BUG-01.
+
 ## BUG-04: A negative source amount is quoted, and accepting it runs the trade in reverse
 
 **Test:** `tests/test_quote_validation.py::test_negative_source_amount_is_rejected_without_creating_a_quote`

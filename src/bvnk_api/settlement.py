@@ -7,17 +7,24 @@ from bvnk_api.config import Settings
 from bvnk_api.models import Quote, QuoteState
 
 
-class SettlementError(AssertionError):
-    """A trade that did not settle: a failed expectation, not a broken test."""
+# Not an AssertionError: known_defects.py files a marked test's failed assertions under its bug ID.
+class SettlementError(Exception):
+    """A wait that ended without the state awaited: a broken step, not a failed assertion."""
 
 
 def wait_for_settlement(api: TradingApi, quote_uuid: str, settings: Settings) -> Quote:
-    """Poll until the quote settles and return it; fail on any other final state or the timeout."""
+    """Return the settled quote; raise SettlementError on any other final state or the timeout."""
     with allure.step(f"Wait for quote {quote_uuid} to settle"):
         quote = _poll_until_final(api, quote_uuid, settings)
         if not quote.is_settled:
             raise SettlementError(f"Quote {quote_uuid} reached {quote.state} instead of settling")
         return quote
+
+
+def wait_for_final_state(api: TradingApi, quote_uuid: str, settings: Settings) -> Quote:
+    """Return the quote in whatever final state it reaches; raise SettlementError on the timeout."""
+    with allure.step(f"Wait for quote {quote_uuid} to reach a final state"):
+        return _poll_until_final(api, quote_uuid, settings)
 
 
 def _poll_until_final(api: TradingApi, quote_uuid: str, settings: Settings) -> Quote:

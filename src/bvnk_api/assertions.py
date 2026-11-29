@@ -9,7 +9,7 @@ _NO_WALLET = "(no wallet)"
 
 
 class PreconditionError(Exception):
-    """A starting state that does not allow the test's trade: a broken test, not a defect."""
+    """A state the test needs but did not get: a broken test, not a defect."""
 
     def __init__(self, reason: str) -> None:
         super().__init__(f"Test precondition not met: {reason}")
@@ -140,6 +140,18 @@ def assert_other_wallets_unchanged(
         traded_names = ", ".join(_wallet_name(wallet.currency, wallet.id) for wallet in traded)
         other_wallets = f"Wallets other than the traded {traded_names}" if traded else "Wallets"
         raise AssertionError(f"{other_wallets} moved: {'; '.join(moves)}")
+
+
+def assert_no_negative_balance(wallets: Iterable[Wallet]) -> None:
+    """Assert no wallet's balance is below zero."""
+    __tracebackhide__ = True
+    negative_balances = [
+        f"{_wallet_name(wallet.currency, wallet.id)} holds a negative balance of {wallet.balance}"
+        for wallet in wallets
+        if wallet.balance < 0
+    ]
+    if negative_balances:
+        raise AssertionError("; ".join(negative_balances))
 
 
 def _balances_outside(
