@@ -282,7 +282,7 @@ Superseded by the list at the end of this file, which carries forward what still
 
 ### Follow-up: the 503s diagnosed, 2026-11-29
 
-The 503s are not a request limit. The simulator's backend drops out for one to four seconds behind its AWS load balancer, which then answers 502 or 503 itself. It happened three times this evening, and no client change removes it: a run held to six calls a second was hit, and three back-to-back runs at 13 calls a second were not.
+The 503s are not a request limit. The simulator's backend drops out for one to four seconds (the third time for at least six; corrected under the outage table) behind its AWS load balancer, which then answers 502 or 503 itself. It happened three times this evening, and no client change removes it: a run held to six calls a second was hit, and three back-to-back runs at 13 calls a second were not.
 
 What changed in the code is the connection. Each worker now shares one, and a run takes 31 s where it took 54 to 66. Fast is now 5. Reliable stayed 4 here, on one decision for the candidate: how the suite treats an outage. The candidate decided, and the second follow-up below records what was built. The whole change is uncommitted.
 
@@ -308,7 +308,9 @@ The three outages:
 | 2 | 21:56:14.8 | 1.3 s | 4 × 503 | The first full run on shared connections, 10.2 calls a second, 30.5 s in |
 | 3 | 22:06:28.0 | at least 0.9 s; the run ended | 4 × 502 | A full run held to 6 calls a second, 56.4 s in |
 
-The simulator kept its data through each one: wallet IDs ran on from 1602 before the first to 2684 at the third.
+The simulator kept its data through the first two: wallet IDs ran on from 1602 before the first to 2684 at the third.
+
+Corrected in ticket 08: the third was a restart that wiped the simulator's data. `/health` dates the backend's start to 22:06:34, six seconds after that outage's first 502, so it lasted at least six seconds and not the "one to four" this record gives. A run saved at 22:56 saw wallet IDs 721 to 864, below the 2684 reached before the restart. The line above first read "kept its data through each one".
 
 What stayed clean:
 

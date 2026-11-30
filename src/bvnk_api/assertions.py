@@ -1,6 +1,8 @@
+import json
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping
 from decimal import Decimal
+from typing import Any
 
 from bvnk_api.api import ApiError, TradingApi
 from bvnk_api.models import (
@@ -21,6 +23,13 @@ class PreconditionError(Exception):
 
     def __init__(self, reason: str) -> None:
         super().__init__(f"Test precondition not met: {reason}")
+
+
+def require_wallet_count(wallets: Collection[Wallet], count: int) -> None:
+    """Raise PreconditionError unless the account holds exactly `count` wallets."""
+    __tracebackhide__ = True
+    if len(wallets) != count:
+        raise PreconditionError(f"the account holds {len(wallets)} wallets; the test needs {count}")
 
 
 def require_wallets_ready_to_trade(
@@ -226,6 +235,17 @@ def assert_no_negative_balance(wallets: Iterable[Wallet]) -> None:
         raise AssertionError("; ".join(negative_balances))
 
 
+def assert_spec_matches_snapshot(live_spec: dict[str, Any], snapshot: dict[str, Any]) -> None:
+    """Assert the live OpenAPI spec equals the snapshot; the failure names each difference."""
+    __tracebackhide__ = True
+    # Compared as JSON text, so `true` and `1`, or `0.0` and `0`, differ as they do on the wire.
+    if _canonical_json(live_spec) != _canonical_json(snapshot):
+        differences = _json_differences(snapshot, live_spec, location=())
+        raise AssertionError(
+            "\n".join(["The live OpenAPI spec differs from the snapshot:", *differences])
+        )
+
+
 def _quote_unless_rejected(call: Callable[[], Quote], statuses: Collection[int]) -> Quote | None:
     """Return the quote; None on a `statuses` rejection; fail on other 4xx; re-raise a 5xx."""
     __tracebackhide__ = True
@@ -315,3 +335,57 @@ def _assert_price(quote: Quote, source_amount: Decimal, target_precision: int) -
             f"= ({source_amount} - {quote.service_fee}) x {quote.price}: "
             f"a difference of {difference:+f}, beyond the tolerance of {tolerance:f}"
         )
+
+
+def _json_differences(snapshot: Any, live: Any, location: tuple[str, ...]) -> list[str]:
+    """Return one line per difference between the snapshot's and the live value at `location`."""
+    if isinstance(snapshot, dict) and isinstance(live, dict):
+        return _member_differences(snapshot, live, sorted(snapshot.keys() | live.keys()), location)
+    if _is_compared_item_by_item(snapshot) and _is_compared_item_by_item(live):
+        snapshot_items, live_items = _indexed(snapshot), _indexed(live)
+        labels = list({**snapshot_items, **live_items})
+        return _member_differences(snapshot_items, live_items, labels, location)
+    if _canonical_json(snapshot) == _canonical_json(live):
+        return []
+    return [
+        _located(
+            location,
+            f"snapshot has {_canonical_json(snapshot)}, live has {_canonical_json(live)}",
+        )
+    ]
+
+
+def _member_differences(
+    snapshot: Mapping[str, Any],
+    live: Mapping[str, Any],
+    labels: Iterable[str],
+    location: tuple[str, ...],
+) -> list[str]:
+    """Return the differences under each label; a member on one side only is one line."""
+    differences: list[str] = []
+    for label in labels:
+        member_location = (*location, label)
+        if label not in live:
+            differences.append(_located(member_location, "only in the snapshot"))
+        elif label not in snapshot:
+            differences.append(_located(member_location, "only in the live spec"))
+        else:
+            differences.extend(_json_differences(snapshot[label], live[label], member_location))
+    return differences
+
+
+def _is_compared_item_by_item(value: Any) -> bool:
+    """Whether `value` is a list holding an object or a list; scalar lists compare whole."""
+    return isinstance(value, list) and any(isinstance(item, (dict, list)) for item in value)
+
+
+def _indexed(items: list[Any]) -> dict[str, Any]:
+    return {f"[{index}]": item for index, item in enumerate(items)}
+
+
+def _canonical_json(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
+
+
+def _located(location: tuple[str, ...], difference: str) -> str:
+    return f"{' > '.join(location)}: {difference}"

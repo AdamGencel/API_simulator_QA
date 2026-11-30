@@ -149,7 +149,7 @@ The package separates knowledge about the API from the tests:
 
 ### Tests
 
-One flat file per behaviour area: trade settlement (the three required trades), trade concurrency (overlapping trades, accepting after funds are spent), quote pricing (the 30-quote fee test and a target-amount trade of ETH for exactly 1000 TRX), quote acceptance (expiry, double accept, insufficient funds), quote validation, authentication, account isolation, smoke (`/echo`, pagination, health) and contract (spec drift).
+One flat file per behaviour area: trade settlement (the three required trades), trade concurrency (overlapping trades, accepting after funds are spent), quote pricing (the 30-quote fee test and a target-amount trade of ETH for exactly 1000 TRX), quote acceptance (expiry, double accept, insufficient funds), quote validation, authentication, account isolation, smoke (`/echo`, pagination) and contract (spec drift).
 
 - Test data stays beside the test as named parametrised cases, for example `1-ETH-to-TRX`.
 - Fixtures provide a fresh account and an API instance per test.
@@ -249,11 +249,13 @@ GitHub Actions, one workflow:
 - Amounts are strings. Prices moved by up to 4% between consecutive quotes.
 - Quote lifecycle: pending; on acceptance, accepted with payment processing; about 5 seconds later, settled with payment success, when balances move. A quote not accepted within 20 seconds expires.
 - Access tokens last 24 hours.
-- Found in ticket 07: the simulator sits behind an AWS load balancer, which answers 502 or 503 with its own HTML page when the backend drops out. On 29 November it did so three times in 72 minutes, for one to four seconds each. AWS documents 504 as the load balancer's own answer too, when the backend does not respond in time, so the suite counts all three. No request limit was found, up to 33 calls a second.
+- Found in ticket 07: the simulator sits behind an AWS load balancer, which answers 502 or 503 with its own HTML page when the backend drops out. On 29 November it did so three times in 72 minutes: for about four seconds, for 1.3 seconds and, the third time, for at least six. The third was a restart that wiped the simulator's data: `/health` dates the backend's start to 22:06:34 UTC, six seconds after that outage's first 502, and wallet IDs began again below the 2684 reached before it. A test in flight across such a restart would next see a 401 or a 404, which the run summary counts as unexpected; this is inferred from the wallet IDs, not observed. AWS documents 504 as the load balancer's own answer too, when the backend does not respond in time, so the suite counts all three. No request limit was found, up to 33 calls a second.
+- Found in ticket 08: `GET /health` sometimes returns 500, the simulator's own `Internal Server Error`, while an account is being created. It did so in 3 of 16 probe rounds that paired a health read with `GET /init`, in none of 52 health reads with no account creation beside them, and in none of 5 rounds beside a wallet read. In the one failing full run whose calls were kept, the failed read ended within a millisecond of two other workers' account creations. No trigger tried hits every time, so it is not a known defect and has no test. The tests run in parallel, and none reads `/health`.
 
 ### Minor issues for the README only
 
 - Negative pagination values are accepted.
+- `GET /health` sometimes returns 500 while an account is being created; the simulator facts above hold the evidence. No test reads `/health`.
 - A quote created from a target amount follows a different path: its price did not change across eight calls, and its fee is not the source amount × 0.0001. In discovery it also reported an inverted price and a fee with 33 decimal places.
 - No quote field shows the amount after the fee: `amountInNet`, `amountInGross` and `amountDue` all equal the source amount, and `netPrice` equals `grossPrice`, although the output amount is computed from the source amount minus the fee.
 - `payInMethod` and `useMaximum` are accepted but ignored.

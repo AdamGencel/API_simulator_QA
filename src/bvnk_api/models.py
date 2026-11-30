@@ -1,9 +1,17 @@
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from typing import NamedTuple
+from typing import Annotated, Any, NamedTuple
 
-from pydantic import AliasPath, BaseModel, ConfigDict, Field
+from pydantic import (
+    AfterValidator,
+    AliasPath,
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    NaiveDatetime,
+)
 
 
 class WalletStatus(StrEnum):
@@ -84,3 +92,19 @@ class Quote(_ApiResponse):
     @property
     def is_final(self) -> bool:
         return self.state in _FINAL_STATES
+
+
+class Account(_ApiResponse):
+    # A validation error quotes its input, and this input holds the token.
+    model_config = ConfigDict(hide_input_in_errors=True)
+
+    access_token: str = Field(repr=False)
+    token_expires_at: AwareDatetime = Field(validation_alias="expiry")
+
+
+class Echo(_ApiResponse):
+    # The simulator renders the token's expiry in UTC with no zone.
+    token_expires_at: Annotated[
+        NaiveDatetime, AfterValidator(lambda naive_utc: naive_utc.replace(tzinfo=UTC))
+    ] = Field(validation_alias="auth_token_expiry_time")
+    request_body: dict[str, Any] = Field(validation_alias="request_payload")
