@@ -39,3 +39,7 @@ _Avoid_: Completion, execution
 **Known defect**:
 A simulator behaviour that breaks a stated rule or loses money, recorded with a bug ID and tested for the correct behaviour.
 _Avoid_: Known issue, expected failure
+
+**Simulator unavailable**:
+The simulator's load balancer answering 502, 503 or 504 because the simulator behind it is down. A test it ends is neither a known defect nor an unexpected failure.
+_Avoid_: Flaky, server error
