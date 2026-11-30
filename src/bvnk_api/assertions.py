@@ -4,6 +4,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from decimal import Decimal
 from functools import partial
 from itertools import chain
+from operator import attrgetter
 from typing import Any
 
 from bvnk_api.api import ApiError, TradingApi
@@ -241,6 +242,13 @@ def assert_account_unchanged(
             f"to {_quotes_json(quotes_after)}"
         )
     assert_other_wallets_unchanged(wallets_before, api.list_wallets(), traded=())
+
+
+def assert_quotes_listed(listed: Collection[Quote], expected: Collection[Quote]) -> None:
+    """Assert the listing holds each expected quote once, unchanged, in any order."""
+    __tracebackhide__ = True
+    if sorted(listed, key=attrgetter("uuid")) != sorted(expected, key=attrgetter("uuid")):
+        raise AssertionError(f"Listed {_quotes_json(listed)}; expected {_quotes_json(expected)}")
 
 
 def assert_trade_moved_only_its_two_wallets(

@@ -4,17 +4,17 @@
 
 **Blocked by:** 03, and a human step: the candidate creates the public GitHub repository and enables Pages.
 
-**Status:** ready-for-human (built and checked locally; waits on the candidate's Pages setting, push and first runs on GitHub)
+**Status:** ready-for-human (run history is started; the next publication must show it kept, see Observed on GitHub)
 
 - [x] Lint and type checks run first in both modes and stop the run on failure.
 - [x] Before any test, one account created through the API layer confirms the simulator is up. If it is not, the run stops with "Simulator unavailable" and publishes nothing, so an outage never replaces the latest report with an all-red one. (Reworded in this ticket: the check first named `/health`, which sometimes answers 500 beside an account creation; see ADR 0004.)
 - [x] Pull request runs deselect known defects and fail on any other failure.
 - [x] Push, nightly and manual runs execute every test.
-- [ ] Every run uploads the `pytest-html` report and Allure Agent Mode output as artifacts.
+- [x] Every run uploads the `pytest-html` report and Allure Agent Mode output as artifacts.
 - [ ] Full runs on `main` publish the Allure report to Pages even when tests fail, and keep run history there for flaky-test detection. (Narrowed in this ticket: a run that met an outage, or in which some tests never ran, publishes nothing; see ADR 0004.)
 - [x] A known defect that starts passing is visible in the run.
-- [ ] One run of each mode is observed on GitHub with the expected outcome.
-- [ ] The best-practices-guardian review passes, and the work lands as one commit.
+- [x] One run of each mode is observed on GitHub with the expected outcome.
+- [x] The best-practices-guardian review passes, and the work lands as one commit.
 
 ## Comments
 
@@ -222,3 +222,20 @@ Not made; each is the candidate's.
 5. **Optional: run it once more without the tick.** The history then has two entries, which proves it is kept.
 6. **Decide open nit 1,** and whether the layout rows go into `CODING_STANDARDS.md`.
 7. **A run that meets an outage:** use "Re-run all jobs". CI will not retry.
+
+### Observed on GitHub, 2026-11-30
+
+The candidate enabled Pages (source: GitHub Actions), committed, pushed, merged pull request #9 and started the history. Each mode ran once on GitHub:
+
+| Run | Mode | Result |
+|---|---|---|
+| [46419220178](https://github.com/AdamGencel/API_simulator_QA/actions/runs/46419220178) | Pull request | Green. `47 passed in 32.74s`, then `0 failed. Unexpected failures: 0`. Artifacts `report.html` and `allure-agent-output` uploaded; publish skipped. |
+| [46419658987](https://github.com/AdamGencel/API_simulator_QA/actions/runs/46419658987) | Push to `main` at `c70269f` | Red. It met a simulator outage: `9 failed, 42 passed, 3 errors`, then `12 failed: known defects BUG-01, BUG-04, BUG-05, BUG-06, BUG-07. Simulator unavailable: 7 (HTTP 503). Unexpected failures: 0`. As ADR 0004 intends, nothing was published. Artifacts `report.html` and `allure-agent-output` uploaded. |
+| [46419811112](https://github.com/AdamGencel/API_simulator_QA/actions/runs/46419811112) | Manual on `main` at `c70269f`, `start-history` ticked | Red, as a full run should be while known defects exist: `7 failed, 47 passed in 34.82s`, then `7 failed: known defects BUG-01, BUG-02, BUG-03, BUG-04, BUG-05, BUG-06, BUG-07. Unexpected failures: 0`. Artifacts `report.html`, `allure-agent-output` and `github-pages` uploaded. `Publish the Allure report` succeeded. The report is at https://adamgencel.github.io/API_simulator_QA/, and `history.jsonl` there answers 200. |
+
+The push run was the first real outage CI has met. The run summary named it, and the publish guard held the report back.
+
+One publication shows the history started, not kept, so the criterion on publishing with run history stays unticked. The next full run that publishes, such as the nightly run at 02:23 UTC, will prove it: `history.jsonl` on the site should then hold two entries.
+
+This section is part of ticket 14's change, because ticket 10 was already merged when the runs were observed. The pull request run tested `7dbe24e`.
+
