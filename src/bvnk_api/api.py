@@ -11,11 +11,13 @@ import allure
 import httpx
 
 from bvnk_api.config import Settings
-from bvnk_api.models import Quote, Wallet
+from bvnk_api.models import Account, Echo, Quote, Wallet
 
+_INIT_PATH = "/init"
 _WALLETS_PATH = "/api/wallet"
 _QUOTES_PATH = "/api/v1/quote"
 _ECHO_PATH = "/echo"
+_OPENAPI_SPEC_PATH = "/openapi.json"
 _AUTH_HEADER = "Authorization"
 _ACCESS_TOKEN_FIELD = "access_token"
 _MASK = "***"
@@ -82,13 +84,19 @@ class TradingApi:
     ) -> None:
         self._client.close()
 
-    def create_account(self) -> str:
-        """Create a fresh account and return its access token."""
-        token: str = self._request("GET", "/init")[_ACCESS_TOKEN_FIELD]
-        return token
+    def create_account(self) -> Account:
+        return Account.model_validate(self._request("GET", _INIT_PATH))
 
-    def list_wallets(self) -> list[Wallet]:
-        return [Wallet.model_validate(wallet) for wallet in self._request("GET", _WALLETS_PATH)]
+    def list_wallets(
+        self, *, offset: int | None = None, page_size: int | None = None
+    ) -> list[Wallet]:
+        """Return the account's wallets in ID order, skipping `offset` and taking `page_size`."""
+        page = {"offset": offset, "max_count": page_size}
+        params = {name: value for name, value in page.items() if value is not None}
+        return [
+            Wallet.model_validate(wallet)
+            for wallet in self._request("GET", _WALLETS_PATH, params=params)
+        ]
 
     # Takes str too, so a negative test can send a malformed wallet ID.
     def get_wallet(self, wallet_id: int | str) -> Wallet:
@@ -140,15 +148,27 @@ class TradingApi:
     def accept_quote(self, quote_uuid: str) -> Quote:
         return Quote.model_validate(self._request("PUT", f"{_QUOTES_PATH}/accept/{quote_uuid}"))
 
-    def echo(self, body: Mapping[str, object]) -> dict[str, Any]:
-        """Send `body` to the echo endpoint and return the response's parsed JSON."""
-        response_json: dict[str, Any] = self._request("POST", _ECHO_PATH, dict(body))
-        return response_json
+    def echo(self, body: Mapping[str, object]) -> Echo:
+        return Echo.model_validate(self._request("POST", _ECHO_PATH, dict(body)))
 
-    def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+    def openapi_spec(self) -> dict[str, Any]:
+        """Return the simulator's live OpenAPI spec as parsed JSON."""
+        spec: dict[str, Any] = self._request("GET", _OPENAPI_SPEC_PATH)
+        return spec
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        body: dict[str, Any] | None = None,
+        *,
+        params: Mapping[str, int] | None = None,
+    ) -> Any:
         """Send one call and return its parsed JSON; a non-2xx status raises ApiError."""
         with allure.step(f"{method} {path}"):
-            response = self._client.request(method, path, json=body, headers=self._auth_headers)
+            response = self._client.request(
+                method, path, params=params, json=body, headers=self._auth_headers
+            )
             _record_call(method, path, response)
             if not response.is_success:
                 raise ApiError(method, path, response.status_code, response.text)

@@ -1,12 +1,17 @@
+import json
 from collections.abc import Iterator
+from pathlib import Path
+from typing import Any
 
 import pytest
 
 from bvnk_api.api import TradingApi
 from bvnk_api.config import Settings, load_settings
-from bvnk_api.models import Quote, Wallet
+from bvnk_api.models import Account, Quote, Wallet
 
 pytest_plugins = ["bvnk_api.known_defects"]
+
+_OPENAPI_SNAPSHOT_PATH = Path(__file__).with_name("openapi.snapshot.json")
 
 
 @pytest.fixture(scope="session")
@@ -23,9 +28,15 @@ def unauthenticated_api(settings: Settings) -> Iterator[TradingApi]:
 
 
 @pytest.fixture
-def api(unauthenticated_api: TradingApi) -> TradingApi:
-    """A trading API client authenticated as a fresh account."""
-    return _fresh_account_api(unauthenticated_api)
+def account(unauthenticated_api: TradingApi) -> Account:
+    """A fresh account, the one `api` is authenticated as."""
+    return unauthenticated_api.create_account()
+
+
+@pytest.fixture
+def api(unauthenticated_api: TradingApi, account: Account) -> TradingApi:
+    """A trading API client authenticated as `account`."""
+    return unauthenticated_api.with_token(account.access_token)
 
 
 @pytest.fixture
@@ -43,7 +54,7 @@ def quotes_before(api: TradingApi) -> list[Quote]:
 @pytest.fixture
 def other_account_api(unauthenticated_api: TradingApi) -> TradingApi:
     """A trading API client authenticated as the other account, fresh and apart from `api`'s."""
-    return _fresh_account_api(unauthenticated_api)
+    return unauthenticated_api.with_token(unauthenticated_api.create_account().access_token)
 
 
 @pytest.fixture
@@ -58,8 +69,11 @@ def other_account_quotes_before(other_account_api: TradingApi) -> list[Quote]:
     return other_account_api.list_quotes()
 
 
-def _fresh_account_api(unauthenticated_api: TradingApi) -> TradingApi:
-    return unauthenticated_api.with_token(unauthenticated_api.create_account())
+@pytest.fixture
+def openapi_snapshot() -> dict[str, Any]:
+    """The simulator's OpenAPI spec as committed in `tests/openapi.snapshot.json`."""
+    snapshot: dict[str, Any] = json.loads(_OPENAPI_SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    return snapshot
 
 
 def _wallets_by_currency(api: TradingApi) -> dict[str, Wallet]:
