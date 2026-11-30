@@ -114,6 +114,7 @@ def _run_summary(
     passed_reports: Iterable[pytest.TestReport],
 ) -> str:
     """Return the run's one-line summary from its failed or errored and its passed reports."""
+    # .github/workflows/ci.yml mirrors this line's clause labels, such as "Unexpected failures: ".
     failures = len(failed_reports)
     known_defects = _property_values(failed_reports, _KNOWN_DEFECT_PROPERTY)
     unavailable_statuses = _property_values(failed_reports, _SIMULATOR_UNAVAILABLE_PROPERTY)
