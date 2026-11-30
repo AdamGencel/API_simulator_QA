@@ -4,7 +4,7 @@
 
 **Blocked by:** 10, 11, 13, 14
 
-**Status:** ready-for-agent
+**Status:** ready-for-agent (first pass landed with ticket 13; refresh after ticket 11)
 
 - [ ] Results come first: passed tests, known defects, a link to the latest report on Pages, and one sentence on why `main` is red.
 - [ ] Three commands install and run the suite; running it needs no AI tool and no account.
@@ -15,3 +15,10 @@
 - [ ] Approach covers the tools, the structure and the testing principles applied, including the statistical limit of the 30-quote test.
 - [ ] How AI was used covers the agents, the hooks, the two skills, the standards, the glossary and the spec, and states what was decided by hand. Each item links its evidence: a ticket's recorded scorecard and review, the `/triage-ci` answer, the drafting skill's example.
 - [ ] The best-practices-guardian review passes, and the work lands as one commit.
+
+## Comments
+
+### First pass, 2026-11-30
+
+At the candidate's request, `README.md` was written early and lands with ticket 13. Its run counts, its test count and its links to work on other branches are refreshed after the ten-run stability check in ticket 11. The criteria stay unticked until then.
+

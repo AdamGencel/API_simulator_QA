@@ -202,7 +202,7 @@ GitHub Actions, one workflow:
 - Public GitHub repository with a neutral name that does not mention BVNK. The brief's PDF is not committed; the README summarises the task.
 - Ships: README, the known-defect register, agent instructions with install, test, lint and type-check commands, coding standards, the glossary, ADRs, the discovery record, this spec and its tickets, the OpenAPI snapshot, the CI workflow, the two Claude Code skills, and the build's agent team and hooks:
   - **Agents:** `technical-pm` (Fable 5.2; plans each ticket, settles questions, gates on a 5/5 scorecard, leaves the work uncommitted), `engineer` and `qa-engineer` (Opus 5.5; framework code and tests), `research-team` (Opus 5.5; five researchers who argue a hard question to one answer), `best-practices-guardian` (read-only review against the standards and glossary).
-  - **Hooks:** `block-cd` (keeps every agent in the repo root), `guard-git` (approval for pushes and deletions; blocks force-pushes, remote deletions, commits that skip checks, and committing secrets files), `guard-env` (blocks any tool call that names a secrets file).
+  - **Hooks:** `block-cd` (keeps every agent in the repo root), `guard-git` (approval for pushes and deletions; blocks force-pushes, remote deletions, commits that skip checks, and committing secrets files), `guard-env` (blocks a Bash, Read, Edit or Grep call that names a secrets file).
   - Each ticket's `## Comments` records the PM's scorecard and the guardian's verdict, as evidence the agents did the work.
 - The best-practices-guardian agent reviews every change before commit. One commit per ticket, made only when the candidate says so.
 
@@ -218,7 +218,7 @@ GitHub Actions, one workflow:
 
 ### Claude Code skills (after the core suite)
 
-1. **`/triage-ci`**: downloads the latest CI run's Agent Mode output and explains each failure as a known defect, a new failure or a flaky test, with its likely cause.
+1. **`/triage-ci`**: downloads the latest CI run's Agent Mode output and explains each failure as a known defect, a new failure or a flaky test, with its likely cause. Added in ticket 13: a fourth class, simulator unavailable, for a test ended by a 502, 503 or 504 (ADR 0004), and a failed step read from the log when a run has no test output.
 2. **Test-drafting skill**: reads the committed OpenAPI snapshot and the coding standards and drafts tests for a named endpoint. Ships with one committed example of its output and the guardian's review of it.
 
 ## Testing Decisions
