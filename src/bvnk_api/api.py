@@ -125,7 +125,12 @@ class TradingApi:
         return self.create_quote_with_body(body)
 
     def create_quote_between_wallets(
-        self, source: Wallet, target: Wallet, source_amount: Decimal
+        self,
+        source: Wallet,
+        target: Wallet,
+        source_amount: Decimal | None = None,
+        *,
+        target_amount: Decimal | None = None,
     ) -> Quote:
         return self.create_quote(
             source_currency=source.currency,
@@ -133,6 +138,7 @@ class TradingApi:
             source_wallet_id=source.id,
             target_wallet_id=target.id,
             source_amount=source_amount,
+            target_amount=target_amount,
         )
 
     def create_quote_with_body(self, body: Mapping[str, object]) -> Quote:

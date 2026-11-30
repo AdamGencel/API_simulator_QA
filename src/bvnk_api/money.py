@@ -19,8 +19,21 @@ def expected_output_amount(
     return (source_amount - service_fee) * price
 
 
+def rounding_tolerance(precision: int) -> Decimal:
+    """Return the most rounding to `precision` decimal places can move a value."""
+    return _HALF_UNIT.scaleb(-precision)
+
+
 def price_tolerance(source_amount: Decimal, *, target_precision: int) -> Decimal:
     """Return how far rounding of the price and the output amount may move the output amount."""
-    price_rounding = _HALF_UNIT.scaleb(-_PRICE_PRECISION)
-    output_rounding = _HALF_UNIT.scaleb(-target_precision)
-    return source_amount * price_rounding + output_rounding
+    price_rounding = source_amount * rounding_tolerance(_PRICE_PRECISION)
+    output_rounding = rounding_tolerance(target_precision)
+    return price_rounding + output_rounding
+
+
+def target_amount_price_tolerance(
+    source_amount: Decimal, price: Decimal, *, source_precision: int, target_precision: int
+) -> Decimal:
+    """Return the price tolerance for a quote by target amount, whose source amount is rounded."""
+    source_rounding = price * rounding_tolerance(source_precision)
+    return price_tolerance(source_amount, target_precision=target_precision) + source_rounding
