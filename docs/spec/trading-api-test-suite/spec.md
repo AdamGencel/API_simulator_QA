@@ -156,6 +156,7 @@ One flat file per behaviour area: trade settlement (the three required trades), 
 - Test data stays beside the test as named parametrised cases, for example `1-ETH-to-TRX`.
 - Fixtures provide a fresh account and an API instance per test.
 - Added in ticket 10: a fixture shows each callable parameter in Allure as the test's case ID. Allure builds a test's history identity from its parameter values, and a function's printed form holds a memory address that changes every run.
+- Recorded after ticket 14: a tenth file, quote listing, tests what an account's listing holds: the quotes it created, a settled trade in its settled state, and no other account's quotes. Earlier tests called the listing only for a rejected token and to show an account unchanged. The test-drafting skill drafted these tests, and review corrected them.
 - Expected error codes are the exact codes the simulator returned in discovery, because the spec documents only 200, 201 and 422: 401 for a missing or invalid token; 404 for another account's or an unknown wallet or quote; 422 for a malformed ID or body; 400 for both or neither of the source and target amounts, a currency that does not match its wallet, and a second accept; 412 for insufficient funds at quote time and for acceptance after expiry.
 - The expiry test polls the quote until it reports `EXPIRED/EXPIRED`, then tries to accept it. The poll's deadline is the quote's own acceptance expiry plus the configured settlement timeout. The test takes about 20 seconds, the window the simulator sets, and carries a `slow` marker.
 - The contract test compares the live OpenAPI spec with a committed snapshot and names each difference.
@@ -204,6 +205,7 @@ GitHub Actions, one workflow:
   - **Agents:** `technical-pm` (Fable 5.2; plans each ticket, settles questions, gates on a 5/5 scorecard, leaves the work uncommitted), `engineer` and `qa-engineer` (Opus 5.5; framework code and tests), `research-team` (Opus 5.5; five researchers who argue a hard question to one answer), `best-practices-guardian` (read-only review against the standards and glossary).
   - **Hooks:** `block-cd` (keeps every agent in the repo root), `guard-git` (approval for pushes and deletions; blocks force-pushes, remote deletions, commits that skip checks, and committing secrets files), `guard-env` (blocks a Bash, Read, Edit or Grep call that names a secrets file).
   - Each ticket's `## Comments` records the PM's scorecard and the guardian's verdict, as evidence the agents did the work.
+  - Recorded after tickets 13 and 14: by the candidate's choice these two ran in the main session with a lighter process, so their records hold the guardian's verdict and no scorecard.
 - The best-practices-guardian agent reviews every change before commit. One commit per ticket, made only when the candidate says so.
 
 ### README order

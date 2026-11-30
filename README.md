@@ -4,7 +4,7 @@ End-to-end tests for a simulator of part of BVNK's customer trading API. They ru
 
 ## Results
 
-- **Latest full run** (30 November 2026, on CI): 47 passed, 7 failed. All 7 failures are known defects, BUG-01 to BUG-07, and there were 0 unexpected failures.
+- **Latest full run** (30 November 2026, on CI): 50 passed, 7 failed. All 7 failures are known defects, BUG-01 to BUG-07, and there were 0 unexpected failures.
 - **Latest report:** [Allure report on GitHub Pages](https://adamgencel.github.io/API_simulator_QA/). Every CI run that reaches the tests also uploads a self-contained HTML report.
 - **Why `main` is red:** each known defect has a test that asserts the correct behaviour, so it fails until BVNK fixes the simulator ([ADR 0002](docs/adr/0002-red-main-with-pull-request-quarantine.md)). Pull requests skip those tests and must pass.
 
@@ -39,7 +39,7 @@ Each trade is proven by four money checks:
 - **The price:** the output amount follows from the fee and the price, within a rounding tolerance.
 - **The other wallets:** none of them moves.
 
-A control then doubles the fee on a copy of the quote and confirms the checks catch it. The suite has 54 tests in all, covering quote acceptance, quote validation, concurrency, pricing, authentication, account isolation, smoke checks and the API contract.
+A control then doubles the fee on a copy of the quote and confirms the checks catch it. The suite has 57 tests in all, covering quote acceptance, quote listing, quote validation, concurrency, pricing, authentication, account isolation, smoke checks and the API contract.
 
 ## Known defects
 
