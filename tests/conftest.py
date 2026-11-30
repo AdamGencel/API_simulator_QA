@@ -3,6 +3,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import allure
 import pytest
 
 from bvnk_api.api import TradingApi
@@ -25,6 +26,18 @@ def unauthenticated_api(settings: Settings) -> Iterator[TradingApi]:
     """A client with no token, whose connection every account's client in this worker shares."""
     with TradingApi(settings) as client:
         yield client
+
+
+@pytest.fixture(autouse=True)
+def stable_callable_parameters(request: pytest.FixtureRequest) -> None:
+    """Show each callable parameter in Allure as the test's case ID instead of its address."""
+    # Allure's history identity hashes parameter values; an address changes every run.
+    callspec = getattr(request.node, "callspec", None)
+    if callspec is None:
+        return
+    for name, value in callspec.params.items():
+        if callable(value):
+            allure.dynamic.parameter(name, callspec.id)
 
 
 @pytest.fixture

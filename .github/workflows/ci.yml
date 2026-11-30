@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+    inputs:
+      start-history:
+        description: Publish with a new run history if the site has none yet
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A newer push replaces a pull request's run; full runs take turns, as each adds one history entry.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || 'full' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    # Named bash runs with pipefail, so pytest's exit code survives the pipe to tee.
+    shell: bash
+
+env:
+  UV_LOCKED: "1"
+
+jobs:
+  checks:
+    name: Lint and type checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+      - run: uv sync
+      # .pre-commit-config.yaml is the one list of checks, so commits and CI cannot drift.
+      - run: uv run pre-commit run --all-files
+
+  tests:
+    name: Tests
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      pages-artifact: ${{ steps.pages-artifact.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.10"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: uv sync
+
+      # An outage publishes nothing, so it never replaces the latest report with an all-red one.
+      - name: Stop if the simulator is unavailable
+        run: |
+          if ! uv run python scripts/ci/simulator_available.py; then
+            echo "::error title=Simulator unavailable::No test ran and nothing is published. CI never retries: re-run this workflow by hand."
+            exit 1
+          fi
+
+      - name: Run the tests
+        id: tests
+        env:
+          # Pull requests deselect known defects (docs/adr/0002-red-main-with-pull-request-quarantine.md).
+          MARKER_EXPRESSION: ${{ github.event_name == 'pull_request' && 'not known_bug' || '' }}
+        run: |
+          mkdir -p reports
+          exit_code=0
+          uv run pytest -m "$MARKER_EXPRESSION" | tee reports/pytest-output.txt || exit_code=$?
+          echo "exit-code=$exit_code" >> "$GITHUB_OUTPUT"
+          exit "$exit_code"
+
+      - name: Summarise the run
+        id: summary
+        if: ${{ !cancelled() && steps.tests.outputs.exit-code != '' }}
+        env:
+          PYTEST_EXIT_CODE: ${{ steps.tests.outputs.exit-code }}
+        # Mirrors "Unexpected failures: ", "Simulator unavailable: " and "Fixed defects: " in src/bvnk_api/known_defects.py.
+        run: |
+          summary_line=$(grep 'Unexpected failures: ' reports/pytest-output.txt | tail -n 1)
+          echo "$summary_line" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$summary_line" == *"Simulator unavailable: "* ]]; then
+            echo "::error title=Simulator unavailable::The simulator was unavailable during the run, so nothing is published. CI never retries: re-run this workflow by hand."
+          fi
+          if [[ "$summary_line" == *"Fixed defects: "* ]]; then
+            echo "::warning title=Fixed defects::$summary_line"
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request || "$GITHUB_REF" != refs/heads/main ]]; then
+            exit 0
+          fi
+          # pytest exits 2 to 5 when a run stops early, and 1 both for failed tests and for tests that never ran.
+          if [[ "$PYTEST_EXIT_CODE" != 0 && "$PYTEST_EXIT_CODE" != 1 ]]; then
+            echo "Not published: pytest exited with $PYTEST_EXIT_CODE, so the run did not finish." >> "$GITHUB_STEP_SUMMARY"
+          # Mirrors pytest-xdist's line for a crashed worker and pytest's heading for a file that failed to load.
+          elif grep -q -e 'crashed and worker restarting disabled' -e 'ERROR collecting' reports/pytest-output.txt; then
+            echo "Not published: a worker crashed or a test file failed to load, so some tests never ran." >> "$GITHUB_STEP_SUMMARY"
+          elif [[ "$summary_line" == *"Simulator unavailable: "* ]]; then
+            echo "Not published: the simulator was unavailable during the run." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch the published run history
+        id: history
+        if: ${{ !cancelled() && steps.summary.outputs.publish == 'true' }}
+        env:
+          START_HISTORY: ${{ inputs.start-history }}
+        run: |
+          history_url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/history.jsonl"
+          status=$(curl --silent --show-error --location --output "$RUNNER_TEMP/history.jsonl" --write-out '%{http_code}' "$history_url")
+          # A 404 starts a new history only when a person asks: Pages also answers 404 during an incident.
+          if [[ "$status" == 200 ]]; then
+            mv "$RUNNER_TEMP/history.jsonl" reports/history.jsonl
+          elif [[ "$status" != 404 || "$START_HISTORY" != true ]]; then
+            echo "::error title=Run history unavailable::$history_url answered HTTP $status, so nothing is published. If the site was never published, run this workflow by hand with start-history ticked."
+            exit 1
+          fi
+
+      - name: Render the Allure report and the agent output
+        id: render
+        if: ${{ !cancelled() && steps.tests.outputs.exit-code != '' }}
+        run: |
+          npx --yes allure@3.33.0 generate reports/allure-results --output reports/allure-report
+          # allure exits 0 when one of its plugins fails, so check the files the next steps hand on.
+          test -s reports/allure-report/index.html
+          test -s reports/allure-agent/index.md
+
+      - name: Upload the pytest-html report
+        if: ${{ !cancelled() && steps.tests.outputs.exit-code != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: reports/report.html
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload the agent output
+        if: ${{ !cancelled() && steps.tests.outputs.exit-code != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: allure-agent-output
+          # The console text holds the run summary line, which the agent output lacks.
+          path: |
+            reports/allure-agent
+            reports/pytest-output.txt
+          if-no-files-found: error
+
+      # A failed fetch or render publishes nothing: the site keeps its last report and its history.
+      - name: Add the run history to the site
+        id: site
+        if: ${{ !cancelled() && steps.history.outcome == 'success' && steps.render.outcome == 'success' }}
+        run: cp reports/history.jsonl reports/allure-report/
+
+      - name: Upload the Allure report for Pages
+        id: pages-artifact
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: reports/allure-report
+
+  publish:
+    name: Publish the Allure report
+    needs: tests
+    if: ${{ !cancelled() && needs.tests.outputs.pages-artifact == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

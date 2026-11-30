@@ -171,14 +171,15 @@ class TradingApi:
         params: Mapping[str, int] | None = None,
     ) -> Any:
         """Send one call and return its parsed JSON; a non-2xx status raises ApiError."""
+        # The step records that the call was answered; the test judges whether its status is right.
         with allure.step(f"{method} {path}"):
             response = self._client.request(
                 method, path, params=params, json=body, headers=self._auth_headers
             )
             _record_call(method, path, response)
-            if not response.is_success:
-                raise ApiError(method, path, response.status_code, response.text)
-            return response.json()
+        if not response.is_success:
+            raise ApiError(method, path, response.status_code, response.text)
+        return response.json()
 
 
 def _record_call(method: str, path: str, response: httpx.Response) -> None:

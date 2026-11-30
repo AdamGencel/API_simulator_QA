@@ -1,3 +1,14 @@
+name: Trading API test suite
+# Paths resolve against the working directory: run allure from the repo root.
+# .github/workflows/ci.yml reads and writes the history file and uploads the agent output by these paths.
+historyPath: reports/history.jsonl
+# A month of nightly runs; flaky-test detection reads the last ten.
+historyLimit: 30
+plugins:
+  awesome: {}
+  agent:
+    options:
+      outputDir: reports/allure-agent
 categories:
   - name: Product defects
     matchers:

@@ -125,7 +125,7 @@ The repository ships the AI workflow that built it: agent instructions, coding s
 The package separates knowledge about the API from the tests:
 
 - **Configuration**: base URL, request timeout, settlement timeout and poll interval, each overridable by an environment variable. The base URL defaults to the email's host.
-- **API layer**: one method per endpoint. It owns paths, the bearer header and request and response handling; it masks tokens in logs and attaches each request and response to the Allure report. Any non-2xx response raises one error type carrying the status and body. Methods accept invalid values (negative, zero, sub-precision, mismatched currency) without validating them, so negative and known-defect tests use the same layer. It can be constructed without a token, so the authentication tests use it too.
+- **API layer**: one method per endpoint. It owns paths, the bearer header and request and response handling; it masks tokens in logs and attaches each request and response to the Allure report. Any non-2xx response raises one error type carrying the status and body. Added in ticket 10: the Allure step for a call closes before that error is raised, so an answered call is a passed step whatever its status, and an expected rejection no longer shows as a broken step in a passing test. Methods accept invalid values (negative, zero, sub-precision, mismatched currency) without validating them, so negative and known-defect tests use the same layer. It can be constructed without a token, so the authentication tests use it too.
 - **Models**: Wallet and Quote with the fields tests read, `Decimal` amounts, and statuses as closed sets of the values observed in discovery. Extra fields are ignored.
   - Quote status (`quoteStatus`): `PENDING`, `ACCEPTED`, `PAYMENT_OUT_PROCESSED`, `EXPIRED`.
   - Payment status (`paymentStatus`): `PENDING`, `PROCESSING`, `SUCCESS`, `EXPIRED`.
@@ -155,6 +155,7 @@ One flat file per behaviour area: trade settlement (the three required trades), 
 
 - Test data stays beside the test as named parametrised cases, for example `1-ETH-to-TRX`.
 - Fixtures provide a fresh account and an API instance per test.
+- Added in ticket 10: a fixture shows each callable parameter in Allure as the test's case ID. Allure builds a test's history identity from its parameter values, and a function's printed form holds a memory address that changes every run.
 - Expected error codes are the exact codes the simulator returned in discovery, because the spec documents only 200, 201 and 422: 401 for a missing or invalid token; 404 for another account's or an unknown wallet or quote; 422 for a malformed ID or body; 400 for both or neither of the source and target amounts, a currency that does not match its wallet, and a second accept; 412 for insufficient funds at quote time and for acceptance after expiry.
 - The expiry test polls the quote until it reports `EXPIRED/EXPIRED`, then tries to accept it. The poll's deadline is the quote's own acceptance expiry plus the configured settlement timeout. The test takes about 20 seconds, the window the simulator sets, and carries a `slow` marker.
 - The contract test compares the live OpenAPI spec with a committed snapshot and names each difference.
@@ -191,6 +192,10 @@ GitHub Actions, one workflow:
 - **Pushes to `main`, a nightly schedule and manual triggers**: lint, type check, then every test. Red while any known defect exists.
 - Every run uploads the `pytest-html` report and Allure's Agent Mode output as artifacts. Full runs publish the Allure report to GitHub Pages, even when tests fail, and keep run history there for flaky-test detection.
 - A known-defect test that passes is reported as a fixed defect whose marker should be removed.
+- Added in ticket 10: before any test, CI creates one account through the API layer, the first call of every test but the contract test. If that fails, the run stops with "Simulator unavailable" and publishes nothing. The check does not read `/health`; the simulator facts below say why.
+- Added in ticket 10: a run whose summary counts a test under `Simulator unavailable` stays red, keeps its artifacts and publishes nothing. CI never retries; a person re-runs the workflow (ADR 0004). A run in which some tests never ran, through a crashed worker or a test file that failed to load, publishes nothing either.
+- Added in ticket 10: only full runs on `main` publish. Run history is one file on the Pages site, `history.jsonl`: each published run reads it, adds its entry and publishes it again, keeping the last 30. Full runs take turns, so no entry is lost. A run that cannot read the file publishes nothing; a new history starts only from a manual run with `start-history` ticked, because Pages also answers 404 during an incident.
+- Added in ticket 10: one `allure generate` writes the report, the Agent Mode output and the history entry; `allurerc.yaml` names all three.
 
 ### Repository
 
