@@ -38,3 +38,5 @@ Run a ticket by dispatching the `technical-pm` agent with the ticket's path. It 
 
 - **Issue tracker**: issues and specs live as markdown files under `docs/spec/`. See `docs/agents/issue-tracker.md`; triage label strings are in `docs/agents/triage-labels.md`.
 - **Domain docs**: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+- **`/triage-ci [run-id]`**: use it when asked why a CI run or pull request failed. It classifies each failure as a known defect, a new failure, a flaky test or a simulator outage, with its likely cause. See `.claude/skills/triage-ci/`.
+- **`/draft-tests <METHOD> <path>`**: use it to draft tests for an endpoint from the OpenAPI snapshot. See `.claude/skills/draft-tests/`.

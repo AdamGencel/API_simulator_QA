@@ -10,20 +10,27 @@ Each kind of knowledge has one home. A file in the wrong home is a violation.
 |---|---|
 | Base URL, timeouts, poll interval | `src/bvnk_api/config.py` |
 | Endpoint paths, auth header, request and response handling, `ApiError` | `src/bvnk_api/api.py` |
-| Response shapes, status values | `src/bvnk_api/models.py` |
-| Waiting for a trade to settle | `src/bvnk_api/settlement.py` |
+| Response shapes, status values, quote states and the acceptance window | `src/bvnk_api/models.py` |
+| Waiting for a quote's final state, settled or expired | `src/bvnk_api/settlement.py` |
 | Service fee rate, expected amounts, price tolerance | `src/bvnk_api/money.py` |
-| Reusable assertions | `src/bvnk_api/assertions.py` |
+| Reusable assertions and precondition checks | `src/bvnk_api/assertions.py` |
 | Fixtures | `tests/conftest.py` |
 | Known-defect marker, its failure prefix and Allure label, the run summary | `src/bvnk_api/known_defects.py`, a pytest plugin registered in `tests/conftest.py` |
 | Snapshot of the simulator's OpenAPI spec | `tests/openapi.snapshot.json` |
 | Known defects: ID, repro, impact | `BUGS.md` |
-| Lint, format, type-check and pytest configuration | `pyproject.toml` |
+| Vocabulary | `GLOSSARY.md` |
+| Dependencies, and lint, format, type-check and pytest configuration | `pyproject.toml`, with versions locked in `uv.lock` |
 | Commit-time checks | `.pre-commit-config.yaml` |
 | Checks the linter cannot express, such as the flat `tests/` rule | `scripts/checks/` |
+| CI: its two modes and what a run publishes | `.github/workflows/ci.yml` |
+| Entry points CI runs | `scripts/ci/` |
+| Allure report configuration: categories, run history, plugins | `allurerc.yaml` |
+| Results, how to run, assumptions and approach, for a reviewer | `README.md` |
 | Decisions and their reasons | `docs/adr/` |
+| The spec and its tickets, each finished ticket with the record of its build | `docs/spec/` |
 | Exploratory probes, outside lint and tests | `docs/discovery/` |
-| Agents, hooks and skills | `.claude/` |
+| Agent instructions: the commit rule, commands, and where tickets and domain docs live | `CLAUDE.md`, `docs/agents/` |
+| Agents, hooks and skills, with each skill's evidence in its `example/` folder | `.claude/` |
 | Tests | `tests/test_<behaviour area>.py`, one flat file per area, test data beside the test as named `pytest.param` cases |
 
 ## Code

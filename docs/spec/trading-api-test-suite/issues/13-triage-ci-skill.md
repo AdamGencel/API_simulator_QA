@@ -4,11 +4,11 @@
 
 **Blocked by:** 10
 
-**Status:** ready-for-human (the throwaway branch `seed/triage-ci-proof` waits on the candidate's deletion)
+**Status:** done
 
 - [x] The skill fetches the latest run's Agent Mode artifact, or a named run's.
 - [x] Each failure is classified as known defect (with bug ID), new failure, or flaky (from run history), with a likely cause drawn from the failure message and steps.
-- [ ] The skill is proven on a run that holds both the known defects and one deliberately seeded new failure, on a throwaway branch that is deleted afterwards. It must name the seeded failure as new and give its cause.
+- [x] The skill is proven on a run that holds both the known defects and one deliberately seeded new failure, on a throwaway branch that is deleted afterwards. It must name the seeded failure as new and give its cause.
 - [x] The skill's answer on that run is committed as its evidence.
 - [x] The best-practices-guardian review passes, and the work lands as one commit.
 
@@ -80,3 +80,6 @@ The main session ran this ticket without the technical PM, by the candidate's ch
   - Two nits were applied with it: the cause step now suspects the changes since the test's last passing run, and the history sentence is reworded.
   - No third check ran: the stop-review-loops rule applies, as in tickets 09 and 14.
 
+### Throwaway branch deleted, 2026-11-30
+
+The candidate deleted `seed/triage-ci-proof`, and `git ls-remote --heads origin` no longer lists it, so the last open criterion is ticked and the ticket is done.

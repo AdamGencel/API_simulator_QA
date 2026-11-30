@@ -4,14 +4,14 @@
 
 **Blocked by:** 03, and a human step: the candidate creates the public GitHub repository and enables Pages.
 
-**Status:** ready-for-human (run history is started; the next publication must show it kept, see Observed on GitHub)
+**Status:** done
 
 - [x] Lint and type checks run first in both modes and stop the run on failure.
 - [x] Before any test, one account created through the API layer confirms the simulator is up. If it is not, the run stops with "Simulator unavailable" and publishes nothing, so an outage never replaces the latest report with an all-red one. (Reworded in this ticket: the check first named `/health`, which sometimes answers 500 beside an account creation; see ADR 0004.)
 - [x] Pull request runs deselect known defects and fail on any other failure.
 - [x] Push, nightly and manual runs execute every test.
 - [x] Every run uploads the `pytest-html` report and Allure Agent Mode output as artifacts.
-- [ ] Full runs on `main` publish the Allure report to Pages even when tests fail, and keep run history there for flaky-test detection. (Narrowed in this ticket: a run that met an outage, or in which some tests never ran, publishes nothing; see ADR 0004.)
+- [x] Full runs on `main` publish the Allure report to Pages even when tests fail, and keep run history there for flaky-test detection. (Narrowed in this ticket: a run that met an outage, or in which some tests never ran, publishes nothing; see ADR 0004.)
 - [x] A known defect that starts passing is visible in the run.
 - [x] One run of each mode is observed on GitHub with the expected outcome.
 - [x] The best-practices-guardian review passes, and the work lands as one commit.
@@ -239,3 +239,12 @@ One publication shows the history started, not kept, so the criterion on publish
 
 This section is part of ticket 14's change, because ticket 10 was already merged when the runs were observed. The pull request run tested `7dbe24e`.
 
+### Run history kept, 2026-11-30
+
+The two pushes to `main` that merged tickets 14 and 13 each published (runs [46426246457](https://github.com/AdamGencel/API_simulator_QA/actions/runs/46426246457) and [46427157727](https://github.com/AdamGencel/API_simulator_QA/actions/runs/46427157727)), and `history.jsonl` on the site now holds three entries, stamped 12:34, 13:14 and 13:20 UTC: the history is kept, so the last open criterion is ticked.
+
+That closes the scorecard's three open scores, and the ticket is done:
+
+- **Correctness: 5.** Each mode ran on GitHub with the expected outcome, a real outage was held back from publication, and the history grew over three publications.
+- **Easy to understand: 5.** In run 46427157727 the step that writes the summary line to the run page succeeded, `report.html` and `allure-agent-output` were uploaded, and the published report shows 57 tests, 50 passed and 7 failed, with a link to its run.
+- **Code quality: 5.** The layout rows are in `CODING_STANDARDS.md`, added in the same change as this note. The candidate moved open nit 1, undecided, to ticket 11, whose `## Comments` now carries it, so no judgement call stays open in this ticket.
