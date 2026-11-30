@@ -14,7 +14,7 @@ The project must therefore prove each trade exactly, report real defects without
 
 A Python test suite that drives the simulator only through its public HTTP API, exactly as a customer would. Every test creates its own account, so tests are isolated and run in parallel.
 
-Each required trade is proven by four money checks: an exact service fee, exact wallet balance changes, an output amount consistent with the quoted price within a rounding tolerance, and no movement in any other wallet. Each of the six defects has a test that asserts the correct behaviour and therefore fails until BVNK fixes it.
+Each required trade is proven by four money checks: an exact service fee, exact wallet balance changes, an output amount consistent with the quoted price within a rounding tolerance, and no movement in any other wallet. Each known defect, those six and a seventh that misreports a price, has a test that asserts the correct behaviour and therefore fails until BVNK fixes it.
 
 Pull request runs skip the known-defect tests. Every other run executes everything, so the suite on `main` stays red while a known defect remains, and publishes an Allure report to GitHub Pages. Every run also produces a self-contained HTML report for reviewers without Allure, and an agent-readable result set so an AI agent can explain any CI failure on request.
 
@@ -29,7 +29,7 @@ The repository ships the AI workflow that built it: agent instructions, coding s
 3. As a reviewer, I want a table mapping each of the brief's five required tests to its test name, so that I can find them immediately.
 4. As a reviewer, I want each required trade to verify the service fee, the balance changes and the price, so that I can see the trade is proven and not merely accepted.
 5. As a reviewer, I want each known defect described with an ID, steps to reproduce and its impact, so that I can judge whether the findings are real.
-6. As a reviewer, I want the red run explained in one sentence near the top of the README, so that I read it as six product defects rather than a broken suite.
+6. As a reviewer, I want the red run explained in one sentence near the top of the README, so that I read it as seven product defects rather than a broken suite.
 7. As a reviewer, I want the run summary to separate known defects from unexpected failures, so that I can tell at a glance whether the suite itself is healthy.
 8. As a reviewer, I want a report I can open in a browser without installing Java, Node or Allure, so that I can see results from a local run.
 9. As a reviewer, I want the README to state the assumptions made, so that I can see where the candidate filled gaps in the brief.
@@ -145,11 +145,13 @@ The package separates knowledge about the API from the tests:
 - No wallet other than source and target changes.
 - Balances are compared only after settlement.
 - **Doubled-fee control:** after a trade's money checks pass, the same fee and price checks run once more on a copy of the live quote with its fee doubled. The fee check must fail, and the price check only where the fee moves the output amount by more than twice the tolerance; each trade's test data states whether its price check must fail. If the control passes, the checks have lost the power to catch a wrong fee, and the test fails saying so. The control uses live data only; it guards the checks themselves.
-- On a low-value pair one quote cannot prove the fee was deducted: the displayed price keeps about four significant digits, so the tolerance is about 60% of the fee's effect on the output amount. A quote-only test therefore applies the fee and price checks to 30 fresh 987 TRX → ETH quotes, none accepted, and reports every failing quote. Each quote's price is rounded differently, so a wrong fee rate falls outside the tolerance on some of them. Verified live: the correct fee passed all 30 (worst at 92% of the tolerance); a half-rate fee failed 5 of 30, so 30 quotes catch it about 99.6% of the time. The test cannot fail on correct behaviour; its power against a wrong rate is statistical, and the README says so.
+- On a low-value pair one quote cannot prove the fee was deducted: the displayed price keeps about four significant digits, so the tolerance is about 60% of the fee's effect on the output amount. A quote-only test therefore applies the fee and price checks to 30 fresh 987 TRX → ETH quotes, none accepted, and reports every failing quote. Each quote's price is rounded differently, so a wrong fee rate falls outside the tolerance on some of them. Verified live: the correct fee passed all 30 (worst at 92% of the tolerance); a half-rate fee failed 5 of 30, so 30 quotes catch it about 99.6% of the time. The fee and price checks cannot fail on correct behaviour; their power against a wrong rate is statistical, and the README says so.
+- Added in ticket 09: the 30-quote test ends with a control across its quotes. A copy of each quote with its fee removed, and a copy with its fee doubled, must each fail the price check on at least one quote. A fee that is stated but not deducted, or deducted twice, then fails the test whatever the prices: either a quote fails the checks, or every quote's rounding hides the fault and the control says the checks have lost their power. Replayed offline on 68 live quotes, each with its price repeated 30 times, no price left the test green with the fee not deducted or deducted twice. On those 68 quotes as they came, the fee-removed copy failed 55 and the fee-doubled copy 57. On correct behaviour the control fails only if all 30 quotes miss one of the copies: (13/68)^30 + (11/68)^30, about 3 chances in 10^22 while prices vary independently around today's 0.00008. Had the price stopped at any one quote's, the control would have failed for 24 of those 68 quotes; that failure is the control at work, since one such price cannot tell a wrong fee from rounding.
+- Added in ticket 09: on a quote by target amount the source amount is the simulator's own rounded figure. Its price check is the same relation with the test's target amount as the output amount, and its tolerance adds the price × half a unit of the source currency's precision. Its fee is checked to within half a unit of that precision, because the simulator takes 0.01% of the amount exchanged, not of the source amount.
 
 ### Tests
 
-One flat file per behaviour area: trade settlement (the three required trades), trade concurrency (overlapping trades, accepting after funds are spent), quote pricing (the 30-quote fee test and a target-amount trade of ETH for exactly 1000 TRX), quote acceptance (expiry, double accept, insufficient funds), quote validation, authentication, account isolation, smoke (`/echo`, pagination) and contract (spec drift).
+One flat file per behaviour area: trade settlement (the three required trades), trade concurrency (overlapping trades, accepting after funds are spent), quote pricing (the 30-quote fee test, a target-amount trade of ETH for exactly 1000 TRX, and that quote's price, BUG-07), quote acceptance (expiry, double accept, insufficient funds), quote validation, authentication, account isolation, smoke (`/echo`, pagination) and contract (spec drift).
 
 - Test data stays beside the test as named parametrised cases, for example `1-ETH-to-TRX`.
 - Fixtures provide a fresh account and an API instance per test.
@@ -169,12 +171,13 @@ Each known-defect test carries a `known_bug` marker with its ID; a pytest hook p
 | BUG-04 | A negative source amount is quoted, and accepting it runs the trade in reverse | The quote request is rejected with 400 or 422, and no quote is created |
 | BUG-05 | A same-currency quote (ETH → ETH) is accepted and credits money with no debit | The quote request is rejected with 400 or 422, and no quote is created |
 | BUG-06 | A source amount below the currency's precision is quoted as zero, and accepting it credits the target with nothing debited | The quote request is rejected with 400 or 422, and no quote is created |
+| BUG-07 | A quote by target amount (ETH → 1000 TRX) reports its price as source units per target unit, the inverse of the price on a quote by source amount | The target amount equals (source amount − service fee) × price, within rounding |
 
 The simulator never returns the correct response for BUG-03 to BUG-06, so there is no observed code to assert. These tests assert the invariant a correct fix must satisfy, so any valid fix turns them green: a 400 or a 422 for an invalid quote request, and for BUG-03 either a rejected acceptance or a failed settlement. The README states this.
 
 ### Run summary
 
-At the end of every run, a pytest hook prints one line separating known defects from unexpected failures, for example "6 failed: known defects BUG-01…BUG-06. Unexpected failures: 0".
+At the end of every run, a pytest hook prints one line separating known defects from unexpected failures, for example "7 failed: known defects BUG-01…BUG-07. Unexpected failures: 0".
 
 A test ended by a 502, 503 or 504 is counted apart from both, as in "9 failed: known defects BUG-01, BUG-02, BUG-04, BUG-05, BUG-06. Simulator unavailable: 4 (HTTP 503). Unexpected failures: 0". The simulator dropped out while the test ran. The test still fails the run, and the suite does not retry it.
 
@@ -246,17 +249,23 @@ GitHub Actions, one workflow:
 
 - Host: `https://qa-simulator.test.bvnk.com`. The brief's `http://bvnksimulator.pythonanywhere.com` returns 404 for every path.
 - A new account has three wallets: 3.7 ETH, 46,500 TRX and 10,400 USDT. ETH uses 8 decimal places; TRX and USDT use 6. Prices use 8. Wallet IDs are global integers and differ between accounts.
-- Amounts are strings. Prices moved by up to 4% between consecutive quotes.
+- Amounts are strings. Prices moved by up to 4% between consecutive quotes in discovery, and by up to 6.4% in ticket 09.
 - Quote lifecycle: pending; on acceptance, accepted with payment processing; about 5 seconds later, settled with payment success, when balances move. A quote not accepted within 20 seconds expires.
 - Access tokens last 24 hours.
 - Found in ticket 07: the simulator sits behind an AWS load balancer, which answers 502 or 503 with its own HTML page when the backend drops out. On 29 November it did so three times in 72 minutes: for about four seconds, for 1.3 seconds and, the third time, for at least six. The third was a restart that wiped the simulator's data: `/health` dates the backend's start to 22:06:34 UTC, six seconds after that outage's first 502, and wallet IDs began again below the 2684 reached before it. A test in flight across such a restart would next see a 401 or a 404, which the run summary counts as unexpected; this is inferred from the wallet IDs, not observed. AWS documents 504 as the load balancer's own answer too, when the backend does not respond in time, so the suite counts all three. No request limit was found, up to 33 calls a second.
 - Found in ticket 08: `GET /health` sometimes returns 500, the simulator's own `Internal Server Error`, while an account is being created. It did so in 3 of 16 probe rounds that paired a health read with `GET /init`, in none of 52 health reads with no account creation beside them, and in none of 5 rounds beside a wallet read. In the one failing full run whose calls were kept, the failed read ended within a millisecond of two other workers' account creations. No trigger tried hits every time, so it is not a known defect and has no test. The tests run in parallel, and none reads `/health`.
+- Found in ticket 09: prices are rounded to 8 decimal places, not truncated. In 34 of 68 quotes of 987 TRX → ETH the displayed price is above the price the output amount implies, which truncation cannot produce; the other 34 fit either. A quote by target amount is not truncated either: 0.0000795698… is shown as 0.00007957, and a source amount of 0.0795778494… as 0.07957785.
+- Found in ticket 09: a quote's other fee fields agree with its fee. `fees.value.service` repeats `fee`, `fees.percentage.service` is `0.01`, the rate as a percentage, and `processingFee` and both `processing` entries are `0`. Seen on 68 quotes by source amount and 5 by target amount.
 
 ### Minor issues for the README only
 
 - Negative pagination values are accepted.
 - `GET /health` sometimes returns 500 while an account is being created; the simulator facts above hold the evidence. No test reads `/health`.
-- A quote created from a target amount follows a different path: its price did not change across eight calls, and its fee is not the source amount × 0.0001. In discovery it also reported an inverted price and a fee with 33 decimal places.
+- A quote created from a target amount follows a different path. Found in ticket 09, on five fresh accounts: ETH → 1000 TRX quoted a source amount of 0.07957785 ETH, a price of 0.00007957 and a fee of 0.000007956989247311827956989247313 every time.
+  - Its price did not move between the five quotes; a quote by source amount moved by up to 6.4% between consecutive quotes.
+  - Its fee is 0.01% of the amount exchanged, the source amount less the fee, not of the source amount, and is reported unrounded, to 33 decimal places. The two fees differ by one part in 10,000: under half a unit of ETH's precision while the source amount is under 0.5 ETH, so the test checks the fee to that precision.
+  - Its price is source units per target unit, the inverse of the price on a quote by source amount. This is BUG-07.
+  - The money moves as quoted: the TRX wallet gained exactly 1000 and the ETH wallet lost exactly 0.07957785.
 - No quote field shows the amount after the fee: `amountInNet`, `amountInGross` and `amountDue` all equal the source amount, and `netPrice` equals `grossPrice`, although the output amount is computed from the source amount minus the fee.
 - `payInMethod` and `useMaximum` are accepted but ignored.
 - Expired quotes and insufficient funds return 412 (Precondition Failed), and a second accept returns a bare 400; 422 and 409 (Conflict) would be more conventional.

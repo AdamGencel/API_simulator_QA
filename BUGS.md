@@ -209,3 +209,31 @@ The host and token are as in BUG-04.
 - The test stops at step 3. In its 7 saved runs the same day the request returned 201 every time, with a source amount of zero and an output amount of 0.000012 or 0.000013 TRX.
 
 **Impact:** the account receives TRX and pays no ETH, so each such trade creates money: 0.000012 to 0.000013 TRX in each reproduction. Inferred, not confirmed: the simulator prices the quote from the amount as sent but debits the source amount rounded to ETH's precision, which is zero. Not checked: whether the gain repeats on further trades; an amount with a sub-precision part above zero at ETH's precision, such as 1.000000009; other source currencies; and a target amount below the target currency's precision.
+
+## BUG-07: A quote by target amount (ETH → 1000 TRX) reports its price as source units per target unit, the inverse of the price on a quote by source amount
+
+**Test:** `tests/test_quote_pricing.py::test_target_amount_quote_price_is_target_units_per_source_unit`
+
+**Steps to reproduce**
+
+The host and token are as in BUG-04.
+
+1. `GET /init` to create an account. Note its `access_token`.
+2. `GET /api/wallet`. Note the `id` and `balance` of the ETH, TRX and USDT wallets.
+3. `POST /api/v1/quote` with BUG-04's body, but `"amountOut": "1000"` in place of `amountIn`: a request to buy exactly 1000 TRX with ETH. Note the `uuid`.
+4. `PUT /api/v1/quote/accept/<uuid>`.
+5. `GET /api/v1/quote/<uuid>` until `quoteStatus` is `PAYMENT_OUT_PROCESSED` and `paymentStatus` is `SUCCESS`.
+6. `GET /api/wallet` and compare each wallet's balance with step 2.
+
+**Expected:** the quote's `price` is TRX per ETH, the units of the target currency that one unit of the source currency buys, as on a quote by source amount for the same pair: 12,026.32 to 13,138.89 in the reproductions of BUG-01 to BUG-04. The 1000 TRX then equals (source amount - service fee) x price, within rounding.
+
+**Actual:** on 5 of 5 fresh accounts, on 2026-11-30:
+
+- Step 3 returns 201 and creates a quote in state `PENDING/PENDING` with a source amount of `0.07957785` ETH, an output amount of `1000.000000` TRX, a service fee of `0.000007956989247311827956989247313` and a price of `0.00007957`. All four values were the same every time. `netPrice` and `grossPrice` repeat the price.
+- `0.00007957` is ETH per TRX: 1000 x 0.0000795698... is 0.0795698..., the source amount less the service fee. Read as TRX per ETH, (source amount - service fee) x price gives 0.0000063 TRX, not 1000. The price that fits is 12,567.57.
+- Step 4 returns 200 with state `ACCEPTED/PROCESSING`.
+- The trade reaches settlement, `PAYMENT_OUT_PROCESSED/SUCCESS`, first seen 5.9 to 7.1 seconds after acceptance, read about once a second. The settled quote still reports a price of `0.00007957`.
+- The TRX wallet's balance rises by exactly 1000 and the ETH wallet's falls by exactly 0.07957785. The USDT wallet does not change. The money moves as quoted; only the price is wrong.
+- The test stops at step 3. In its 3 runs the same day the quote carried the same source amount, service fee and price, and the failure showed a difference of +999.99999367 TRX. A failure with any other difference is a different fault.
+
+**Impact:** no money is lost in the trade, but `price` means opposite things on ETH → TRX: TRX per ETH when the request names the source amount, ETH per TRX when it names the target amount. An integration that works out or reconciles amounts from `price`, as output amount = (source amount - service fee) x price, is wrong on this quote by a factor of about 158 million. Inferred, not confirmed: the simulator works out the source amount as the target amount x a price in ETH per TRX, and reports that price without inverting it. Not checked: other pairs, other target amounts, and a quote by target amount from TRX to ETH.

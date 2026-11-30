@@ -2,6 +2,8 @@ import json
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping
 from decimal import Decimal
+from functools import partial
+from itertools import chain
 from typing import Any
 
 from bvnk_api.api import ApiError, TradingApi
@@ -13,7 +15,13 @@ from bvnk_api.models import (
     Wallet,
     WalletStatus,
 )
-from bvnk_api.money import expected_output_amount, expected_service_fee, price_tolerance
+from bvnk_api.money import (
+    expected_output_amount,
+    expected_service_fee,
+    price_tolerance,
+    rounding_tolerance,
+    target_amount_price_tolerance,
+)
 
 _NO_WALLET = "(no wallet)"
 
@@ -55,24 +63,19 @@ def assert_quote_matches_request(
 ) -> None:
     """Assert the quote matches the request, is pending and has the full acceptance window."""
     __tracebackhide__ = True
-    comparisons: list[tuple[str, object, object]] = [
-        ("source currency", source.currency, quote.source_currency),
-        ("target currency", target.currency, quote.target_currency),
-        ("source wallet ID", source.id, quote.source_wallet_id),
-        ("target wallet ID", target.id, quote.target_wallet_id),
-        ("source amount", source_amount, quote.source_amount),
-        ("state", PENDING_STATE, quote.state),
-        ("acceptance window", ACCEPTANCE_WINDOW, quote.acceptance_expires_at - quote.created_at),
-    ]
-    mismatches = [
-        f"{field} is {actual}, expected {expected}"
-        for field, expected, actual in comparisons
-        if actual != expected
-    ]
-    if mismatches:
-        raise AssertionError(
-            f"Quote {quote.uuid} does not match the request: {'; '.join(mismatches)}"
-        )
+    _assert_quote_matches_request(
+        quote, source, target, ("source amount", source_amount, quote.source_amount)
+    )
+
+
+def assert_quote_matches_target_amount_request(
+    quote: Quote, *, source: Wallet, target: Wallet, target_amount: Decimal
+) -> None:
+    """Assert the quote matches the target-amount request, is pending and has the full window."""
+    __tracebackhide__ = True
+    _assert_quote_matches_request(
+        quote, source, target, ("output amount", target_amount, quote.output_amount)
+    )
 
 
 def assert_quote_lasted_its_window(quote_uuid: str, *, requested_at: float) -> None:
@@ -92,7 +95,61 @@ def assert_fee_and_price(quote: Quote, *, source_amount: Decimal, target_precisi
     """Assert the quote's service fee is exact and its output amount follows from fee and price."""
     __tracebackhide__ = True
     _assert_service_fee(quote, source_amount)
-    _assert_price(quote, source_amount, target_precision)
+    _assert_output_amount_at_price(quote, source_amount, target_precision)
+
+
+def assert_fee_and_price_of_every_quote(
+    quotes: Iterable[Quote], *, source_amount: Decimal, target_precision: int
+) -> None:
+    """Assert every quote passes the fee and price checks; the failure lists every failed check."""
+    __tracebackhide__ = True
+    failures_per_quote = [
+        _failures(
+            partial(_assert_service_fee, quote, source_amount),
+            partial(_assert_output_amount_at_price, quote, source_amount, target_precision),
+        )
+        for quote in quotes
+    ]
+    failed_quotes = [failures for failures in failures_per_quote if failures]
+    if failed_quotes:
+        heading = (
+            f"{len(failed_quotes)} of {len(failures_per_quote)} quotes "
+            f"failed the fee and price checks:"
+        )
+        raise AssertionError("\n".join([heading, *chain.from_iterable(failed_quotes)]))
+
+
+def assert_service_fee_to_source_precision(quote: Quote, *, source_precision: int) -> None:
+    """Assert the service fee is the expected fee for the source amount, to the source precision."""
+    __tracebackhide__ = True
+    expected = expected_service_fee(quote.source_amount)
+    difference = quote.service_fee - expected
+    tolerance = rounding_tolerance(source_precision)
+    if abs(difference) > tolerance:
+        raise AssertionError(
+            f"Quote {quote.uuid} service fee is {quote.service_fee}, expected {expected:f} "
+            f"for the source amount {quote.source_amount}: a difference of {difference:+f}, "
+            f"beyond the tolerance of {tolerance:f}"
+        )
+
+
+def assert_price_is_target_units_per_source_unit(
+    quote: Quote, *, target_amount: Decimal, source_precision: int, target_precision: int
+) -> None:
+    """Assert the source amount less the service fee buys the target amount at the price."""
+    __tracebackhide__ = True
+    _assert_price(
+        quote,
+        source_amount=quote.source_amount,
+        amount_name="target amount",
+        amount=target_amount,
+        tolerance=target_amount_price_tolerance(
+            quote.source_amount,
+            quote.price,
+            source_precision=source_precision,
+            target_precision=target_precision,
+        ),
+    )
 
 
 def assert_doubled_fee_is_caught(
@@ -100,18 +157,37 @@ def assert_doubled_fee_is_caught(
 ) -> None:
     """Assert a doubled fee fails the fee check, and the price check if `price_check_must_fail`."""
     __tracebackhide__ = True
-    doubled = quote.model_copy(update={"service_fee": quote.service_fee * 2})
+    doubled = _with_doubled_fee(quote)
     passing_checks: list[str] = []
     if not _fails(lambda: _assert_service_fee(doubled, source_amount)):
         passing_checks.append("fee check")
-    if price_check_must_fail and not _fails(
-        lambda: _assert_price(doubled, source_amount, target_precision)
-    ):
+    if price_check_must_fail and not _price_check_fails(doubled, source_amount, target_precision):
         passing_checks.append("price check")
     if passing_checks:
         raise AssertionError(
             f"With quote {quote.uuid}'s service fee doubled from {quote.service_fee} to "
             f"{doubled.service_fee}, the {' and the '.join(passing_checks)} still passed "
+            f"and can no longer catch a wrong fee"
+        )
+
+
+def assert_removed_and_doubled_fees_are_caught(
+    quotes: Collection[Quote], *, source_amount: Decimal, target_precision: int
+) -> None:
+    """Assert a fee removed and a fee doubled each fail the price check on at least one quote."""
+    __tracebackhide__ = True
+    wrong_fee_copies = (("removed", _with_removed_fee), ("doubled", _with_doubled_fee))
+    uncaught = [
+        wrong_fee
+        for wrong_fee, copy_of in wrong_fee_copies
+        if not any(
+            _price_check_fails(copy_of(quote), source_amount, target_precision) for quote in quotes
+        )
+    ]
+    if uncaught:
+        raise AssertionError(
+            f"With each service fee {' or '.join(uncaught)}, the price check still passed on all "
+            f"{len(quotes)} quotes (distinct prices: {len({quote.price for quote in quotes})}) "
             f"and can no longer catch a wrong fee"
         )
 
@@ -304,12 +380,59 @@ def _active_wallet(wallets: Mapping[str, Wallet], currency: str, *, role: str) -
     return wallet
 
 
+def _with_doubled_fee(quote: Quote) -> Quote:
+    return quote.model_copy(update={"service_fee": quote.service_fee * 2})
+
+
+def _with_removed_fee(quote: Quote) -> Quote:
+    return quote.model_copy(update={"service_fee": Decimal(0)})
+
+
+def _price_check_fails(quote: Quote, source_amount: Decimal, target_precision: int) -> bool:
+    return _fails(partial(_assert_output_amount_at_price, quote, source_amount, target_precision))
+
+
 def _fails(check: Callable[[], None]) -> bool:
-    try:
-        check()
-    except AssertionError:
-        return True
-    return False
+    return bool(_failures(check))
+
+
+def _failures(*checks: Callable[[], None]) -> list[str]:
+    """Run every check and return the message of each that raised AssertionError."""
+    failures: list[str] = []
+    for check in checks:
+        try:
+            check()
+        except AssertionError as failure:
+            failures.append(str(failure))
+    return failures
+
+
+def _assert_quote_matches_request(
+    quote: Quote,
+    source: Wallet,
+    target: Wallet,
+    amount_comparison: tuple[str, Decimal, Decimal],
+) -> None:
+    """Assert currencies, wallets, state and window, and the (name, expected, actual) amount."""
+    __tracebackhide__ = True
+    comparisons: list[tuple[str, object, object]] = [
+        ("source currency", source.currency, quote.source_currency),
+        ("target currency", target.currency, quote.target_currency),
+        ("source wallet ID", source.id, quote.source_wallet_id),
+        ("target wallet ID", target.id, quote.target_wallet_id),
+        amount_comparison,
+        ("state", PENDING_STATE, quote.state),
+        ("acceptance window", ACCEPTANCE_WINDOW, quote.acceptance_expires_at - quote.created_at),
+    ]
+    mismatches = [
+        f"{field} is {actual}, expected {expected}"
+        for field, expected, actual in comparisons
+        if actual != expected
+    ]
+    if mismatches:
+        raise AssertionError(
+            f"Quote {quote.uuid} does not match the request: {'; '.join(mismatches)}"
+        )
 
 
 def _assert_service_fee(quote: Quote, source_amount: Decimal) -> None:
@@ -322,16 +445,31 @@ def _assert_service_fee(quote: Quote, source_amount: Decimal) -> None:
         )
 
 
-def _assert_price(quote: Quote, source_amount: Decimal, target_precision: int) -> None:
+def _assert_output_amount_at_price(
+    quote: Quote, source_amount: Decimal, target_precision: int
+) -> None:
+    __tracebackhide__ = True
+    _assert_price(
+        quote,
+        source_amount=source_amount,
+        amount_name="output amount",
+        amount=quote.output_amount,
+        tolerance=price_tolerance(source_amount, target_precision=target_precision),
+    )
+
+
+def _assert_price(
+    quote: Quote, *, source_amount: Decimal, amount_name: str, amount: Decimal, tolerance: Decimal
+) -> None:
+    """Assert `amount` is (source amount - service fee) x price within `tolerance`."""
     __tracebackhide__ = True
     expected = expected_output_amount(
         source_amount, service_fee=quote.service_fee, price=quote.price
     )
-    difference = quote.output_amount - expected
-    tolerance = price_tolerance(source_amount, target_precision=target_precision)
+    difference = amount - expected
     if abs(difference) > tolerance:
         raise AssertionError(
-            f"Quote {quote.uuid} output amount is {quote.output_amount}, expected {expected:f} "
+            f"Quote {quote.uuid} {amount_name} is {amount}, expected {expected:f} "
             f"= ({source_amount} - {quote.service_fee}) x {quote.price}: "
             f"a difference of {difference:+f}, beyond the tolerance of {tolerance:f}"
         )
